@@ -31,6 +31,11 @@ err := store.Init()
 | `Currency` | `string` | `"USD"`, prices in cents; `"KHR"` in riel |
 | `CartAPI` | `string` | none = no cart button |
 | `PreOrderAPI` | `string` | none; `"/api/contact"` of contact-api: a product without a price gets a pre-order form |
+| `WishAPI` | `string` | none; `"/api/shop/wishes"`: a "Save" button |
+| `Reviews` | `string` | none; `"/comments/comments.js"` of `comment-ui`: reviews on `product:ID` |
+| `Shop` | `func(ctx, key string) (*Shop, error)` | none; pages of sellers, `key` is a slug or `Detail.Seller`, `nil` = 404 |
+| `States` | `[]string` | none; conditions for the filter |
+| `Pages` | `[]Page{Slug, Title, Text}` | none; terms, privacy, contact; a line with `## ` is a title |
 | `CartURL` `LoginURL` | `string` | none |
 | `Links` | `[]Link{Name, URL}` | none; on top of the page |
 | `Account` | `[]Link{Name, URL}` | none; only for a signed-in person |
@@ -66,7 +71,9 @@ storefrontui.Config{
 | Method | Path | Returns |
 | --- | --- | --- |
 | `GET` | `/` | popular, categories with 4 pictures, new products |
-| `GET` | `/c/:slug` `/popular` `/new` | products, `?cursor=` for the next page |
+| `GET` | `/c/:slug` `/s/:slug` `/popular` `/new` | products of a category or a seller, `?cursor=` for the next page |
+| `GET` | `/c/:slug?sort=cheap&min=&max=&stock=1&sale=1&state=used` | filter, also for `/search` `/s/:slug`; `sort`: `cheap`, `dear`, `popular` |
+| `GET` | `/info/:slug` | a text of `Pages` |
 | `GET` | `/p/:slug` | one product with data for search engines (schema.org) |
 | `GET` | `/search?q=red` | results |
 | `GET` | `/suggest?q=red` | JSON for the search field |

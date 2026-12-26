@@ -1,7 +1,13 @@
 {{define "list"}}{{template "top" .}}{{with .Data}}
 {{if .Now.Slug}}<nav class="crumbs"><a href="{{$.Base}}/">{{t "Home"}}</a>{{range .Crumbs}} / <a href="{{$.Base}}/c/{{.Slug}}">{{.Name}}</a>{{end}}</nav>
 {{if .Near}}<nav class="cats" aria-label="{{t "Categories"}}">{{$now := .Now.Slug}}{{range .Near}}<a href="{{$.Base}}/c/{{.Slug}}"{{if eq .Slug $now}} aria-current="page"{{end}}>{{.Name}}</a>{{end}}</nav>{{end}}{{end}}
-<h1>{{$.Title}}</h1>
+{{with .Shop}}<section class="box shop">{{if .Image}}<img src="{{small .Image 200}}" alt="" width="96" height="96">{{end}}<div><h1>{{.Name}}</h1><p class="muted">{{t .Province}}{{if .Phone}}, <a href="tel:{{.Phone}}">{{.Phone}}</a>{{end}}</p>{{if .About}}<p class="text">{{.About}}</p>{{end}}</div></section>{{else}}<h1>{{$.Title}}</h1>{{end}}
+{{$f := .Filter}}<details class="filter"{{if $f}} open{{end}}><summary>{{t "Filter and sort"}}</summary><form>{{with $.Search}}<input type="hidden" name="q" value="{{.}}">{{end}}
+  {{$sort := $f.Get "sort"}}<label>{{t "Sort"}}<select name="sort"><option value="">{{if $.Search}}{{t "Best match"}}{{else if .Sorted}}{{t "Popular"}}{{else}}{{t "Newest"}}{{end}}</option>{{if not (or $.Search .Sorted)}}<option value="popular"{{if eq $sort "popular"}} selected{{end}}>{{t "Popular"}}</option>{{end}}<option value="cheap"{{if eq $sort "cheap"}} selected{{end}}>{{t "Lowest price"}}</option><option value="dear"{{if eq $sort "dear"}} selected{{end}}>{{t "Highest price"}}</option></select></label>
+  <label>{{t "Price from"}}<input name="min" type="number" min="0" step="any" value="{{$f.Get "min"}}"></label><label>{{t "Price to"}}<input name="max" type="number" min="0" step="any" value="{{$f.Get "max"}}"></label>
+  {{if $.Config.States}}{{$state := $f.Get "state"}}<label>{{t "Condition"}}<select name="state"><option value="">{{t "All"}}</option>{{range $.Config.States}}<option value="{{.}}"{{if eq . $state}} selected{{end}}>{{t .}}</option>{{end}}</select></label>{{end}}
+  <label class="check"><input type="checkbox" name="stock" value="1"{{if $f.Get "stock"}} checked{{end}}>{{t "In stock"}}</label><label class="check"><input type="checkbox" name="sale" value="1"{{if $f.Get "sale"}} checked{{end}}>{{t "On sale"}}</label>
+  <button class="primary">{{t "Show"}}</button></form></details>
 {{if .Products}}<ul class="shelf" id="list">{{range .Products}}<li><a href="{{$.Base}}/p/{{.Slug}}">{{template "tile" .}}</a></li>{{end}}</ul>
 {{if .Next}}<p class="center"><a class="btn more" id="more" rel="next" href="{{.Next}}">{{t "Show more"}}</a></p>{{end}}
 {{else}}<p class="empty">{{t "Nothing found."}}</p>{{end}}

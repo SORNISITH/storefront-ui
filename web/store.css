@@ -53,3 +53,7 @@ header nav{order:4;flex-basis:100%;overflow-x:auto;scrollbar-width:none;gap:1.2r
 .cats{margin:0 -.6rem .6rem;border-inline:0}.row-of{margin:0 -.6rem .6rem;border-inline:0}.plain>h2{border-inline:0}.slide li{flex-basis:8.2rem}.slide a,.shelf a{padding:.45rem}.shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:.2rem}.title{font-size:.8rem}li .price{font-size:1rem}
 .groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}.groups section{padding:.6rem}.groups h2{font-size:1rem}.four{gap:.4rem}.four .title{display:none}
 .product{grid-template-columns:minmax(0,1fr);gap:.6rem}.look{position:static}.box{padding:.9rem}#buy .row{position:sticky;bottom:0;background:var(--bg);padding:.5rem 0}input{font-size:16px}}
+/* filter, shops, sale */
+.price s,#was{color:var(--muted);font-weight:400;font-size:.75em}.off{font-style:normal;font-size:.75em;color:var(--bad)}
+.filter{background:var(--bg);border:var(--nz-border,1px solid var(--line));margin-bottom:var(--gap)}.filter summary{cursor:pointer;padding:.55rem .9rem;font-weight:600}.filter form{display:flex;flex-wrap:wrap;gap:.7rem;align-items:end;padding:.2rem .9rem .9rem}.filter label{flex:1 1 8rem;max-width:14rem;font-size:.9rem;color:var(--muted)}.filter .check{flex:0 0 auto;display:flex;gap:.5rem;align-items:center;padding:.55rem 0;color:inherit}
+.shop{display:flex;gap:1rem;align-items:center}.shop img{object-fit:cover}.shop p{margin:.1rem 0}.info{max-width:48rem}.info h2{margin-top:1.3rem}#wish[aria-pressed=true]{border-color:var(--bad);color:var(--bad)}

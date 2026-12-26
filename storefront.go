@@ -3,7 +3,7 @@
 //	store := storefrontui.New(storefrontui.Config{Router: r, URL: "https://example.com", Categories: categories, Products: products, Product: product})
 //	err := store.Init()
 //
-// Routes: GET /  /popular  /new  /c/:slug  /p/:slug  /search  /suggest  /sitemap.xml  /robots.txt
+// Routes: GET /  /popular  /new  /c/:slug  /s/:slug  /p/:slug  /info/:slug  /search  /suggest  /sitemap.xml  /robots.txt
 // Custom: Config{Title: "Sok Shop", Lang: "km", CartAPI: "/api/shop/cart", Texts: map[string]string{"Add to cart": "Buy"}}
 package storefrontui
 
@@ -18,8 +18,11 @@ import (
 	"html/template"
 	"log/slog"
 	"maps"
+	"math"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -45,6 +48,7 @@ type Product struct {
 	Brand string
 	Image string
 	Cents int64 // lowest price
+	Was   int64 // old price, 0 = no sale
 	Stock int64 // 0 = sold out
 }
 
@@ -53,6 +57,7 @@ type Variant struct {
 	ID    string // sent to CartAPI
 	Name  string // "Red, L"
 	Cents int64
+	Was   int64 // old price, 0 = no sale
 	Stock int64
 	Used  bool // for search engines: a used item
 }
@@ -60,6 +65,10 @@ type Variant struct {
 // Detail [Public]: everything on the page of a product.
 type Detail struct {
 	Product
+	ID          string  // for WishAPI and Reviews
+	Seller      string  // key for Config.Shop, "" = your own product
+	Stars       float64 // 4.5, average of the reviews
+	Reviews     int64
 	Description string
 	Images      []string
 	Category    string // slug
@@ -70,11 +79,31 @@ type Detail struct {
 // Fact [Public]: one line of a table.
 type Fact struct{ Name, Text string }
 
+// Shop [Public]: a seller with an own page.
+type Shop struct {
+	ID       string // for Query.Seller
+	Slug     string
+	Name     string
+	About    string
+	Phone    string
+	Image    string
+	Province string
+}
+
+// Page [Public]: a text of your shop, "## " starts a title: {"terms", "Terms", "## Payment\nYou pay to the seller."}.
+type Page struct{ Slug, Title, Text string }
+
 // Query [Public]: which products to list.
 type Query struct {
 	Category string // slug, with its children
 	Search   string
-	Popular  bool // most viewed first, else the newest
+	Popular  bool   // most viewed first, else the newest
+	Sort     string // "cheap" | "dear", by price
+	Min, Max int64  // price in cents, 0 = all
+	InStock  bool   // not sold out
+	Sale     bool   // with an old price
+	State    string // one of Config.States
+	Seller   string // Shop.ID
 	Cursor   string
 	Limit    int
 }
@@ -97,6 +126,11 @@ type Config struct {
 	Currency    string                                                        // "USD" (default), prices in cents; "KHR" in riel
 	CartAPI     string                                                        // "/api/shop/cart", GET {"quantity"} and POST {"variant_id", "quantity"}; "" -> no cart
 	PreOrderAPI string                                                        // "/api/contact", contact-api: a product without a price gets a pre-order form; "" -> it costs 0
+	WishAPI     string                                                        // "/api/shop/wishes", PUT and DELETE {WishAPI}/{Detail.ID}; "" -> no "Save" button
+	Reviews     string                                                        // "/comments/comments.js", script of comment-ui; "" -> no reviews
+	Shop        func(ctx context.Context, key string) (*Shop, error)          // by slug or Detail.Seller, nil = 404; nil -> no pages for sellers
+	States      []string                                                      // []string{"new", "used"}, for the filter
+	Pages       []Page                                                        // {{"privacy", "Privacy", text}}, on /info/privacy and at the end of every page
 	CartURL     string                                                        // "/shop#/cart"
 	Links       []Link                                                        // {{"Auctions", "/auctions"}}
 	Account     []Link                                                        // for a signed-in person: {{"Orders", "/shop#/orders"}}
@@ -183,7 +217,7 @@ func (m *Module) Init() error {
 	}
 	maps.Copy(m.texts, c.Texts)
 	var err error
-	m.pages, err = template.New("").Funcs(template.FuncMap{"t": m.text, "money": m.money, "preorder": m.preOrder, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
+	m.pages, err = template.New("").Funcs(template.FuncMap{"t": m.text, "money": m.money, "preorder": m.preOrder, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
 	if err != nil {
 		return fmt.Errorf("storefront-ui: %w", err)
 	}
@@ -197,6 +231,12 @@ func (m *Module) Init() error {
 	r.GET("/search", m.handleList)
 	r.GET("/c/:slug", m.handleList)
 	r.GET("/p/:slug", m.handleProduct)
+	if c.Shop != nil {
+		r.GET("/s/:slug", m.handleList)
+	}
+	if len(c.Pages) > 0 {
+		r.GET("/info/:slug", m.handlePage)
+	}
 	r.GET("/suggest", m.handleSuggest)
 	r.GET("/sitemap.xml", m.handleSitemap)
 	r.GET("/robots.txt", m.handleRobots)
@@ -296,8 +336,8 @@ func (m *Module) render(name string, v view, all []Category) ([]byte, error) {
 	}
 	v.Image = m.full(v.Image)
 	v.Top = children(all, "")
-	v.Settings = map[string]any{"base": m.base, "cart": c.CartAPI, "ask": c.PreOrderAPI, "login": c.LoginURL, "texts": map[string]string{
-		"added": m.text("Added to the cart"), "asked": m.text("Thank you. We contact you with the price."), "error": m.text("Something went wrong, try again"), "left": m.text("Only {n} left"), "stock": m.text("In stock"), "sold": m.text("Sold out")}}
+	v.Settings = map[string]any{"base": m.base, "cart": c.CartAPI, "ask": c.PreOrderAPI, "wish": c.WishAPI, "login": c.LoginURL, "texts": map[string]string{
+		"added": m.text("Added to the cart"), "asked": m.text("Thank you. We contact you with the price."), "error": m.text("Something went wrong, try again"), "left": m.text("Only {n} left"), "stock": m.text("In stock"), "sold": m.text("Sold out"), "save": m.text("Save"), "saved": m.text("Saved")}}
 	var body bytes.Buffer
 	err := m.pages.ExecuteTemplate(&body, name, v)
 	return body.Bytes(), err
@@ -376,7 +416,65 @@ func (m *Module) handleHome(c *gin.Context) {
 	m.send(c, http.StatusOK, body, err)
 }
 
-// handleList [Route]: GET /c/:slug  /search?q=red+shoes  /popular  /new
+// filter [Private]: reads the filter of a list from the address and returns the part for the next page.
+func (m *Module) filter(c *gin.Context, q *Query) url.Values {
+	keep, unit := url.Values{}, 100.0
+	if m.whole() {
+		unit = 1
+	}
+	for name, into := range map[string]*int64{"min": &q.Min, "max": &q.Max} {
+		if n, err := strconv.ParseFloat(c.Query(name), 64); err == nil && n > 0 && n < 1e10 {
+			*into = int64(math.Round(n * unit))
+			keep.Set(name, c.Query(name))
+		}
+	}
+	for name, into := range map[string]*bool{"stock": &q.InStock, "sale": &q.Sale} {
+		if *into = c.Query(name) == "1"; *into {
+			keep.Set(name, "1")
+		}
+	}
+	if state := c.Query("state"); slices.Contains(m.config.States, state) {
+		q.State = state
+		keep.Set("state", state)
+	}
+	switch sort := c.Query("sort"); sort {
+	case "cheap", "dear":
+		q.Sort = sort
+		keep.Set("sort", sort)
+	case "popular":
+		q.Popular = true
+		keep.Set("sort", sort)
+	}
+	return keep
+}
+
+// handlePage [Route]: GET /info/:slug
+func (m *Module) handlePage(c *gin.Context) {
+	all, err := m.config.Categories(c.Request.Context())
+	if err != nil {
+		m.send(c, 0, nil, err)
+		return
+	}
+	at := slices.IndexFunc(m.config.Pages, func(p Page) bool { return p.Slug == c.Param("slug") })
+	if at < 0 {
+		m.missing(c, all)
+		return
+	}
+	type part struct {
+		Head bool
+		Text string
+	}
+	var parts []part
+	for _, line := range strings.Split(m.config.Pages[at].Text, "\n") {
+		if text, head := strings.CutPrefix(strings.TrimSpace(line), "## "); text != "" {
+			parts = append(parts, part{head, text})
+		}
+	}
+	body, err := m.render("info", view{Title: m.config.Pages[at].Title, Path: "/info/" + m.config.Pages[at].Slug, Data: parts}, all)
+	m.send(c, http.StatusOK, body, err)
+}
+
+// handleList [Route]: GET /c/:slug  /s/:slug  /search?q=red+shoes  /popular  /new
 func (m *Module) handleList(c *gin.Context) {
 	ctx := c.Request.Context()
 	all, err := m.config.Categories(ctx)
@@ -385,14 +483,19 @@ func (m *Module) handleList(c *gin.Context) {
 		return
 	}
 	q := Query{Category: c.Param("slug"), Cursor: c.Query("cursor"), Limit: 48}
-	v := view{Path: strings.TrimPrefix(c.Request.URL.EscapedPath(), m.base), Hide: q.Cursor != ""}
+	keep := m.filter(c, &q)
+	v := view{Path: strings.TrimPrefix(c.Request.URL.EscapedPath(), m.base), Hide: q.Cursor != "" || len(keep) > 0}
 	var data struct {
 		Now      Category
 		Crumbs   []Category
 		Near     []Category
 		Products []Product
 		Next     string
+		Shop     *Shop
+		Filter   url.Values
+		Sorted   bool // the page has its own order
 	}
+	data.Filter = keep
 	switch path := strings.TrimPrefix(c.FullPath(), m.base); path {
 	case "/search":
 		q.Search = strings.TrimSpace(c.Query("q"))
@@ -402,9 +505,20 @@ func (m *Module) handleList(c *gin.Context) {
 		}
 		v.Title, v.Search, v.Hide = strings.ReplaceAll(m.text(`Results for "{q}"`), "{q}", q.Search), q.Search, true
 	case "/popular":
-		v.Title, q.Popular = m.text("Popular"), true
+		v.Title, q.Popular, data.Sorted = m.text("Popular"), q.Sort == "", true
 	case "/new":
 		v.Title = m.text("New products")
+	case "/s/:slug":
+		shop, err := m.config.Shop(ctx, c.Param("slug"))
+		if err != nil {
+			m.send(c, 0, nil, err)
+			return
+		}
+		if shop == nil {
+			m.missing(c, all)
+			return
+		}
+		v.Title, v.Description, v.Image, q.Seller, q.Category, data.Shop = shop.Name, short(shop.About), shop.Image, shop.ID, "", shop
 	default:
 		names := map[string]Category{}
 		for _, one := range all {
@@ -429,7 +543,8 @@ func (m *Module) handleList(c *gin.Context) {
 		return
 	}
 	if next != "" {
-		more := url.Values{"cursor": {next}}
+		more := maps.Clone(keep)
+		more.Set("cursor", next)
 		if q.Search != "" {
 			more.Set("q", q.Search)
 		}
@@ -463,7 +578,14 @@ func (m *Module) handleProduct(c *gin.Context) {
 		Near []Product
 		Pick int
 		Info map[string]any
+		Shop *Shop
 	}{Detail: p}
+	if m.config.Shop != nil && p.Seller != "" {
+		if data.Shop, err = m.config.Shop(ctx, p.Seller); err != nil {
+			m.send(c, 0, nil, err)
+			return
+		}
+	}
 	for _, one := range all {
 		if one.Slug == p.Category {
 			data.Kind = one
@@ -532,6 +654,9 @@ func (m *Module) info(p *Detail, path string) map[string]any {
 	if p.Brand != "" {
 		out["brand"] = map[string]any{"@type": "Brand", "name": p.Brand}
 	}
+	if p.Reviews > 0 {
+		out["aggregateRating"] = map[string]any{"@type": "AggregateRating", "ratingValue": fmt.Sprintf("%.1f", p.Stars), "reviewCount": p.Reviews}
+	}
 	images := []string{}
 	for _, image := range p.Images {
 		images = append(images, m.full(image))
@@ -586,6 +711,9 @@ func (m *Module) handleSitemap(c *gin.Context) {
 		}{}
 		add := func(path string) { list.URL = append(list.URL, address{m.full(m.base + path)}) }
 		add("/")
+		for _, page := range m.config.Pages {
+			add("/info/" + page.Slug)
+		}
 		for _, one := range all {
 			add("/c/" + url.PathEscape(one.Slug))
 		}

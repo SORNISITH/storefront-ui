@@ -4,20 +4,23 @@ const make = (tag, text, props = {}) => Object.assign(document.createElement(tag
 
 let timer;
 const say = (text, bad) => { const n = $('note'); n.textContent = text; n.className = bad ? 'error' : ''; n.hidden = false; clearTimeout(timer); timer = setTimeout(() => { n.hidden = true; }, bad ? 8000 : 3000); };
-// n = things in the cart, '' = not signed in; kept, so the next page shows it at once.
+// n = things in the cart, '' = not signed in; kept, so the next page shows it at once ("g2" = a guest with 2 things).
+let guest = false;
 const showCount = n => {
-  const e = $('count'), out = n === '';
+  const e = $('count'), out = guest || n === '';
   if (e) { e.textContent = n; e.hidden = !n; }
   if ($('enter')) $('enter').hidden = !out;
   for (const link of document.querySelectorAll('[data-user]')) link.hidden = out;
-  try { localStorage.nzCart = n; } catch { /* no storage */ }
+  try { localStorage.nzCart = guest ? "g" + n : n; } catch { /* no storage */ }
 };
 
 const count = async () => {
   const r = await fetch(set.cart, { headers: { Accept: 'application/json' } });
   if (r.status === 401) { showCount(''); return; }
   if (!r.ok) return;
-  showCount((await r.json()).quantity);
+  const now = await r.json();
+  guest = !!now.guest;
+  showCount(now.quantity);
 };
 if (set.cart) count().catch(() => {});
 
@@ -86,6 +89,7 @@ const choose = () => {
   if (!v) return;
   const left = Number(v.dataset.stock);
   $('price').textContent = v.dataset.price;
+  $('was').textContent = v.dataset.was; $('was').hidden = !v.dataset.was;
   $('stock').textContent = left < 1 ? set.texts.sold : left < 6 ? set.texts.left.replace('{n}', left) : set.texts.stock;
   if (quantity) { quantity.max = left; if (quantity.value > left) quantity.value = Math.max(1, left); }
 };
@@ -99,9 +103,28 @@ if (buy) { choose(); buy.addEventListener('change', choose); buy.addEventListene
     if (r.status === 401 && set.login) { location.href = set.login; return; }
     const out = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(out.error);
-    showCount(out.quantity); say(set.texts.added);
+    guest = !!out.guest; showCount(out.quantity); say(set.texts.added);
   } catch (error) { say(error.message || set.texts.error, true); } finally { button.disabled = false; }
 }); }
+
+// Saved products: kept by the server, the list of IDs also here for the button.
+const wish = $('wish');
+if (wish) {
+  const list = () => { try { return JSON.parse(localStorage.nzWishes || '[]'); } catch { return []; } };
+  const paint = on => { wish.setAttribute('aria-pressed', on); wish.textContent = on ? '♥ ' + set.texts.saved : '♡ ' + set.texts.save; };
+  paint(list().includes(wish.dataset.id));
+  wish.addEventListener('click', async () => {
+    const id = wish.dataset.id, on = wish.getAttribute('aria-pressed') !== 'true';
+    wish.disabled = true;
+    try {
+      const r = await fetch(`${set.wish}/${encodeURIComponent(id)}`, { method: on ? 'PUT' : 'DELETE', headers: { Accept: 'application/json' } });
+      if (r.status === 401 && set.login) { location.href = set.login; return; }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error);
+      paint(on);
+      try { localStorage.nzWishes = JSON.stringify(on ? [...list(), id].slice(-500) : list().filter(one => one !== id)); } catch { /* no storage */ }
+    } catch (error) { say(error.message || set.texts.error, true); } finally { wish.disabled = false; }
+  });
+}
 
 $('ask')?.addEventListener('submit', async e => {
   e.preventDefault();

@@ -141,3 +141,43 @@ func TestPreOrder(t *testing.T) {
 		t.Error("a pre-order form without PreOrderAPI")
 	}
 }
+
+func TestSellers(t *testing.T) {
+	var asked Query
+	get, _ := shop(t, func(c *Config) {
+		old := c.Products
+		c.Products = func(ctx context.Context, q Query) ([]Product, string, error) {
+			asked = q
+			found, next, err := old(ctx, q)
+			if len(found) > 0 {
+				found[0].Was, found[0].Cents = 1000, 750
+			}
+			return found, next, err
+		}
+		c.States, c.WishAPI, c.Reviews = []string{"new", "used"}, "/api/wishes", "/comments/comments.js"
+		c.Pages = []Page{{"terms", "Terms", "## Payment\nYou pay <b>to the seller.\n\nThanks"}}
+		c.Shop = func(_ context.Context, key string) (*Shop, error) {
+			if key != "ann" && key != "u1" {
+				return nil, nil
+			}
+			return &Shop{ID: "u1", Slug: "ann", Name: "Ann <b>", Phone: "012"}, nil
+		}
+		product := c.Product
+		c.Product = func(ctx context.Context, slug string) (*Detail, error) {
+			d, err := product(ctx, slug)
+			if d != nil {
+				d.ID, d.Seller, d.Stars, d.Reviews, d.Variants[1].Was = "p1", "u1", 4.5, 2, 150000
+			}
+			return d, err
+		}
+	})
+	has(t, get("/s/ann?sort=dear&min=2.5&max=x&stock=1&state=used&state=evil", 200), "Ann &lt;b&gt;", `href="tel:012"`, `href="?cursor=7_x&amp;min=2.5&amp;sort=dear&amp;state=used&amp;stock=1"`, "noindex", "<s>$10.00</s>", "-25%", `value="used" selected`)
+	if want := (Query{Seller: "u1", Sort: "dear", Min: 250, InStock: true, State: "used", Limit: 48}); asked != want {
+		t.Errorf("%+v", asked)
+	}
+	get("/s/bob", 404)
+	has(t, get("/p/red-shirt", 200), `href="/s/ann"`, `id="wish" data-id="p1"`, `topic="product:p1"`, `<s id="was">$1,500.00</s>`, `"ratingValue":"4.5"`)
+	has(t, get("/info/terms", 200), "<h2>Payment</h2><p>You pay &lt;b&gt;to the seller.</p><p>Thanks</p>", `href="/info/terms">Terms`)
+	get("/info/none", 404)
+	has(t, get("/sitemap.xml", 200), "/info/terms</loc>")
+}
