@@ -305,7 +305,7 @@ if(menu&&rights)menu.addEventListener('toggle',()=>fetch(rights,{headers:{Accept
 if(!$('orders'))return;const show=k=>{$('open').textContent=k;$('orders').hidden=!(k>0)},[k,at]=(localStorage.nzOrders||'0 0').split(' ');show(all?k:0);
 if(all&&Date.now()-at>6e4)fetch(api+'?limit=50',{headers:{Accept:'application/json'}}).then(a=>a.ok?a.json():{items:[]}).then(({items})=>{const k=items.filter(o=>!['delivered','returned','cancelled'].includes(o.status)).length;localStorage.nzOrders=k+' '+Date.now();show(k)}).catch(()=>{})}catch{}})()})`
 
-var rems = regexp.MustCompile(`@media[^{]*|-?\d*\.?\d+rem`)
+var rems = regexp.MustCompile(`@(?:media|container)[^{]*|-?\d*\.?\d+rem`)
 
 // Header [Public]: the bar with logo, search, links and cart for the pages of other modules: auctionui.Config{Header: header}; it needs no Router.
 func Header(config Config) (template.HTML, error) {
@@ -314,7 +314,7 @@ func Header(config Config) (template.HTML, error) {
 		return "", err
 	}
 	// Inside a shadow root, so its styles and the styles of the page do not touch each other.
-	style := strings.ReplaceAll(sheet+m.config.CSS, ":root", ":host") + fmt.Sprintf(":host{--scale:%g;color-scheme:inherit;display:contents;font:.95rem/1.5 var(--font)}", m.config.Scale)
+	style := strings.ReplaceAll(sheet+m.config.CSS, ":root", ":host") + fmt.Sprintf(":host{--scale:%g;color-scheme:inherit;display:contents!important;font:.95rem/1.5 var(--font)}", m.config.Scale)
 	// "rem" is the letter size of the other page, --rem is the one of the shop, so the bar has the same size everywhere.
 	style = strings.ReplaceAll(style, "html{font-size:", ":host{--rem:")
 	style = rems.ReplaceAllStringFunc(style, func(s string) string {

@@ -15,10 +15,10 @@
 <main id="main" tabindex="-1">{{end}}
 
 {{define "end"}}</main>
-<footer><div class="columns"><div><a class="name" href="{{.Base}}/">{{.Config.Title}}</a>{{with .Config.Description}}<p>{{.}}</p>{{end}}</div>
-<nav aria-labelledby="f-products"><h2 id="f-products">{{t "Products"}}</h2><a href="{{.Base}}/popular">{{t "Popular"}}</a><a href="{{.Base}}/new">{{t "New products"}}</a>{{range .Config.Links}}<a href="{{.URL}}">{{t .Name}}</a>{{end}}</nav>
-{{with .Top}}<nav aria-labelledby="f-categories"><h2 id="f-categories">{{t "Categories"}}</h2>{{range $i, $one := .}}{{if lt $i 8}}<a href="{{$.Base}}/c/{{.Slug}}">{{.Name}}</a>{{end}}{{end}}</nav>{{end}}
-{{with .Config.Pages}}<nav aria-labelledby="f-about"><h2 id="f-about">{{t "About us"}}</h2>{{range .}}<a href="{{$.Base}}/info/{{.Slug}}">{{t .Title}}</a>{{end}}</nav>{{end}}</div>
+<footer part="footer"><div part="footer-group" class="columns"><div part="footer-shop"><a class="name" href="{{.Base}}/">{{.Config.Title}}</a>{{with .Config.Description}}<p>{{.}}</p>{{end}}</div>
+<nav part="footer-products" aria-labelledby="f-products"><h2 id="f-products">{{t "Products"}}</h2><a href="{{.Base}}/popular">{{t "Popular"}}</a><a href="{{.Base}}/new">{{t "New products"}}</a>{{range .Config.Links}}<a href="{{.URL}}">{{t .Name}}</a>{{end}}</nav>
+{{with .Top}}<nav part="footer-categories" aria-labelledby="f-categories"><h2 id="f-categories">{{t "Categories"}}</h2>{{range $i, $one := .}}{{if lt $i 8}}<a href="{{$.Base}}/c/{{.Slug}}">{{.Name}}</a>{{end}}{{end}}</nav>{{end}}
+{{with .Config.Pages}}<nav part="footer-about" aria-labelledby="f-about"><h2 id="f-about">{{t "About us"}}</h2>{{range .}}<a href="{{$.Base}}/info/{{.Slug}}">{{t .Title}}</a>{{end}}</nav>{{end}}</div>
 <div class="end"><span>{{.Config.Title}}</span>{{if .Config.Languages}}{{$lang := .Config.Lang}}<div role="group" aria-label="{{t "Language"}}">{{range .Config.Languages}}<button type="button" data-lang="{{.Code}}" lang="{{.Code}}"{{if eq .Code $lang}} aria-current="true"{{end}}>{{with .Flag}}<img class="flag" src="{{.}}" alt="" width="24" height="16">{{end}}{{.Name}}</button>{{end}}</div>{{end}}</div></footer>
 <div id="note" role="status" hidden></div>
 <script type="application/json" id="settings">{{.Settings}}</script>
@@ -30,34 +30,34 @@
 
 {{define "tile"}}{{template "pic" .}}<span class="price">{{money .Cents}}{{if .Was}} <s>{{money .Was}}</s> <i class="off">-{{off .Was .Cents}}%</i>{{end}}</span><span class="title">{{.Name}}</span>{{if preorder .Cents}}{{else if lt .Stock 1}}<span class="bad">{{t "Sold out"}}</span>{{else if .Brand}}<span class="muted">{{.Brand}}</span>{{end}}{{end}}
 
-{{define "info"}}{{template "top" .}}<article class="box info"><h1>{{.Title}}</h1>{{range .Data}}{{if .Head}}<h2>{{.Text}}</h2>{{else}}<p>{{.Text}}</p>{{end}}{{end}}</article>{{template "end" .}}{{end}}
+{{define "info"}}{{template "top" .}}<article part="text" class="box info"><h1>{{.Title}}</h1>{{range .Data}}{{if .Head}}<h2>{{.Text}}</h2>{{else}}<p>{{.Text}}</p>{{end}}{{end}}</article>{{template "end" .}}{{end}}
 
 {{define "missing"}}{{template "top" .}}<h1>{{.Title}}</h1><p><a class="btn" href="{{.Base}}/">{{t "Look at the products"}}</a></p>{{template "end" .}}{{end}}
 
-{{define "bar"}}<header>
-  <a class="name" href="{{.Base}}/">{{.Config.Title}}</a>
-  <form id="search" role="search" action="{{.Base}}/search"><input type="search" name="q" value="{{.Search}}" placeholder="{{t "Search"}}" aria-label="{{t "Search"}}" autocomplete="off" maxlength="100" required><button aria-label="{{t "Search"}}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500L21 21"/></svg></button><div id="found" hidden></div></form>
-  <nav>{{range .Config.Links}}<a href="{{.URL}}">{{t .Name}}</a>{{end}}</nav>
-  <div class="mine">
-    {{if .Config.OrdersAPI}}<a href="{{.Config.OrdersURL}}" id="orders" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg><span>{{t "Orders"}}</span> <b id="open"></b></a>{{end}}
-    {{if .Config.LoginURL}}<a href="{{.Config.LoginURL}}" id="enter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c0-7 16-7 16 0"/></svg><span>{{t "Sign in"}}</span></a>{{end}}
-    {{if or .Config.Account .Config.LogoutURL}}<details data-user hidden><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c0-7 16-7 16 0"/></svg><span>{{t "Account"}}</span></summary><div class="menu">{{range .Config.Account}}<a href="{{.URL}}">{{t .Name}}</a>{{end}}{{if .Config.RightsAPI}}<a href="{{.Config.ManageURL}}" id="manage" hidden>{{t "Manage"}}</a>{{end}}{{if .Config.LogoutURL}}<form method="post" action="{{.Config.LogoutURL}}"><button>{{t "Sign out"}}</button></form>{{end}}</div></details>{{end}}
-    {{if .Config.CartURL}}<a class="cart" href="{{.Config.CartURL}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l2.500 11h11L21 7H6"/><circle cx="9" cy="19.500" r="1.500"/><circle cx="17" cy="19.500" r="1.500"/></svg><span>{{t "Cart"}}</span> <b id="count" hidden></b></a>{{end}}
-    {{if .Config.Languages}}{{$lang := .Config.Lang}}<details class="lang"><summary aria-label="{{t "Language"}}">{{range .Config.Languages}}{{if eq .Code $lang}}{{if .Flag}}{{with .Flag}}<img class="flag" src="{{.}}" alt="" width="24" height="16">{{end}}{{else}}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/></svg>{{end}}{{end}}{{end}}<span>{{$lang}}</span></summary><div class="menu">{{range .Config.Languages}}<button type="button" data-lang="{{.Code}}" lang="{{.Code}}"{{if eq .Code $lang}} aria-current="true"{{end}}>{{with .Flag}}<img class="flag" src="{{.}}" alt="" width="24" height="16">{{end}}{{.Name}}</button>{{end}}</div></details>{{end}}
+{{define "bar"}}<header part="navigation">
+  <a part="nav-logo" class="name" href="{{.Base}}/">{{.Config.Title}}</a>
+  <form part="nav-search" id="search" role="search" action="{{.Base}}/search"><input type="search" name="q" value="{{.Search}}" placeholder="{{t "Search"}}" aria-label="{{t "Search"}}" autocomplete="off" maxlength="100" required><button aria-label="{{t "Search"}}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500L21 21"/></svg></button><div id="found" hidden></div></form>
+  <nav part="nav-links">{{range .Config.Links}}<a href="{{.URL}}">{{t .Name}}</a>{{end}}</nav>
+  <div part="navigation-group" class="mine">
+    {{if .Config.OrdersAPI}}<a href="{{.Config.OrdersURL}}" part="nav-orders" id="orders" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg><span>{{t "Orders"}}</span> <b id="open"></b></a>{{end}}
+    {{if .Config.LoginURL}}<a href="{{.Config.LoginURL}}" part="nav-sign-in" id="enter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c0-7 16-7 16 0"/></svg><span>{{t "Sign in"}}</span></a>{{end}}
+    {{if or .Config.Account .Config.LogoutURL}}<details part="nav-account" data-user hidden><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c0-7 16-7 16 0"/></svg><span>{{t "Account"}}</span></summary><div class="menu">{{range .Config.Account}}<a href="{{.URL}}">{{t .Name}}</a>{{end}}{{if .Config.RightsAPI}}<a href="{{.Config.ManageURL}}" id="manage" hidden>{{t "Manage"}}</a>{{end}}{{if .Config.LogoutURL}}<form method="post" action="{{.Config.LogoutURL}}"><button>{{t "Sign out"}}</button></form>{{end}}</div></details>{{end}}
+    {{if .Config.CartURL}}<a part="nav-cart" class="cart" href="{{.Config.CartURL}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l2.500 11h11L21 7H6"/><circle cx="9" cy="19.500" r="1.500"/><circle cx="17" cy="19.500" r="1.500"/></svg><span>{{t "Cart"}}</span> <b id="count" hidden></b></a>{{end}}
+    {{if .Config.Languages}}{{$lang := .Config.Lang}}<details part="nav-language" class="lang"><summary aria-label="{{t "Language"}}">{{range .Config.Languages}}{{if eq .Code $lang}}{{if .Flag}}{{with .Flag}}<img class="flag" src="{{.}}" alt="" width="24" height="16">{{end}}{{else}}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/></svg>{{end}}{{end}}{{end}}<span>{{$lang}}</span></summary><div class="menu">{{range .Config.Languages}}<button type="button" data-lang="{{.Code}}" lang="{{.Code}}"{{if eq .Code $lang}} aria-current="true"{{end}}>{{with .Flag}}<img class="flag" src="{{.}}" alt="" width="24" height="16">{{end}}{{.Name}}</button>{{end}}</div></details>{{end}}
   </div>
 </header>{{end}}
 
-{{define "outside"}}<div class="nz-bar"><template shadowrootmode="open"><style>{{.CSS}}</style>{{template "bar" .}}</template></div><script>{{js}}(document.currentScript.previousElementSibling.shadowRoot,{{.Config.OrdersAPI}},{{.Config.RightsAPI}},{{.Config.LangAPI}})</script>{{end}}
+{{define "outside"}}<div class="nz-bar" part="navigation"><template shadowrootmode="open"><style>{{.CSS}}</style>{{template "bar" .}}</template></div><script>{{js}}(document.currentScript.previousElementSibling.shadowRoot,{{.Config.OrdersAPI}},{{.Config.RightsAPI}},{{.Config.LangAPI}})</script>{{end}}
 
 {{define "face"}}{{if .Image}}<img src="{{small .Image 400}}" alt="" width="128" height="128">{{else}}<span class="pic" aria-hidden="true">{{letter .Name}}</span>{{end}}{{end}}
 
 {{define "ok"}}<span class="ok" title="{{t "We have seen the ID document."}}">✓ {{t "Verified"}}</span>{{end}}
 
-{{define "hero"}}<section class="hero"><div class="cover">{{if .Cover}}<img src="{{small .Cover 1600}}" alt="" fetchpriority="high">{{end}}</div>
+{{define "hero"}}<section part="shop" class="hero"><div class="cover">{{if .Cover}}<img src="{{small .Cover 1600}}" alt="" fetchpriority="high">{{end}}</div>
 <div class="who"><div class="face">{{template "face" .}}</div><div><h1>{{.Name}}{{if .Verified}} {{template "ok"}}{{end}}</h1><p class="muted">{{with .Province}}{{t .}}{{end}}{{if .Phone}}{{if .Province}}, {{end}}<a href="tel:{{.Phone}}">{{.Phone}}</a>{{end}}</p></div>{{if like}}<button type="button" id="like" data-id="{{.ID}}" aria-pressed="false"><span>♡</span> <b>{{.Likes}}</b> {{t "Likes"}}</button>{{end}}</div>
 <dl class="numbers"><div><dt>{{t "Rating"}}</dt><dd>{{if .Reviews}}<a href="#reviews">★ {{stars .Stars}}</a> <small>({{.Reviews}})</small>{{else}}–{{end}}</dd></div>{{range .Numbers}}<div><dt>{{t .Name}}</dt><dd>{{.Text}}</dd></div>{{end}}{{if not .Since.IsZero}}<div><dt>{{t "Here since"}}</dt><dd>{{.Since.Year}}</dd></div>{{end}}</dl>
 {{if .About}}<p class="text about">{{.About}}</p>{{end}}</section>{{end}}
 
-{{define "reviews"}}<section class="row-of" id="reviews" aria-label="{{t "Reviews"}}"><nz-comments topic="{{.}}" stars></nz-comments></section>{{end}}
+{{define "reviews"}}<section part="reviews" class="row-of" id="reviews" aria-label="{{t "Reviews"}}"><nz-comments topic="{{.}}" stars></nz-comments></section>{{end}}
 
 {{define "person"}}{{template "top" .}}{{template "hero" .Data}}{{if and .Config.Reviews .Data.Topic}}{{template "reviews" .Data.Topic}}<script type="module" src="{{.Config.Reviews}}"></script>{{end}}{{template "end" .}}{{end}}
