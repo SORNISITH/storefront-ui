@@ -16,6 +16,7 @@
   <form id="search" role="search" action="{{.Base}}/search"><input type="search" name="q" value="{{.Search}}" placeholder="{{t "Search"}}" aria-label="{{t "Search"}}" autocomplete="off" maxlength="100" required><button aria-label="{{t "Search"}}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500L21 21"/></svg></button><div id="found" hidden></div></form>
   <nav>{{range .Config.Links}}<a href="{{.URL}}">{{.Name}}</a>{{end}}{{range .Config.Account}}<a href="{{.URL}}" data-user hidden>{{.Name}}</a>{{end}}{{if .Config.LoginURL}}<a href="{{.Config.LoginURL}}" id="enter" hidden>{{t "Sign in"}}</a>{{end}}</nav>
   {{if .Config.CartURL}}<a class="cart" href="{{.Config.CartURL}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l2.500 11h11L21 7H6"/><circle cx="9" cy="19.500" r="1.500"/><circle cx="17" cy="19.500" r="1.500"/></svg><span>{{t "Cart"}}</span> <b id="count" hidden></b></a>{{end}}
+  <script>try{const n=localStorage.nzCart;for(const e of document.querySelectorAll(n===''?'#enter':n?'[data-user]':'#none'))e.hidden=false;if(n>0){const c=document.getElementById('count');c.textContent=n;c.hidden=false}}catch{}</script>
 </header>
 <main id="main" tabindex="-1">{{end}}
 

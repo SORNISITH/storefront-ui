@@ -4,14 +4,20 @@ const make = (tag, text, props = {}) => Object.assign(document.createElement(tag
 
 let timer;
 const say = (text, bad) => { const n = $('note'); n.textContent = text; n.className = bad ? 'error' : ''; n.hidden = false; clearTimeout(timer); timer = setTimeout(() => { n.hidden = true; }, bad ? 8000 : 3000); };
-const showCount = n => { const e = $('count'); if (e) { e.textContent = n; e.hidden = !n; } };
+// n = things in the cart, '' = not signed in; kept, so the next page shows it at once.
+const showCount = n => {
+  const e = $('count'), out = n === '';
+  if (e) { e.textContent = n; e.hidden = !n; }
+  if ($('enter')) $('enter').hidden = !out;
+  for (const link of document.querySelectorAll('[data-user]')) link.hidden = out;
+  try { localStorage.nzCart = n; } catch { /* no storage */ }
+};
 
 const count = async () => {
   const r = await fetch(set.cart, { headers: { Accept: 'application/json' } });
-  if (r.status === 401) { if ($('enter')) $('enter').hidden = false; return; }
+  if (r.status === 401) { showCount(''); return; }
   if (!r.ok) return;
   showCount((await r.json()).quantity);
-  for (const e of document.querySelectorAll('[data-user]')) e.hidden = false;
 };
 if (set.cart) count().catch(() => {});
 
