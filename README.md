@@ -49,13 +49,14 @@ err := store.Init()
 | `Scale` | `float64` | `1.5` |
 | `CSS` | `string` | none |
 | `Fresh` | `time.Duration` | `time.Minute`, how long the first page is kept |
+| `Random` | `bool` | `false`; `true` = random products on the first page: 5 ready pages, each visit gets one, new ones after `Fresh`; `Products` must know `q.Random` |
 | `Logger` | `*slog.Logger` | `slog.Default()` |
 
 ## Custom
 
 ```go
 products := func(ctx context.Context, q storefrontui.Query) ([]storefrontui.Product, string, error) {
-	// q.Category, q.Search, q.Popular, q.Cursor, q.Limit
+	// q.Category, q.Search, q.Popular, q.Random, q.Cursor, q.Limit
 	return []storefrontui.Product{{Slug: "red-shirt", Name: "Red shirt", Image: "/shirt.webp", Cents: 1250, Stock: 3}}, "", nil
 }
 storefrontui.Config{

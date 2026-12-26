@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http/httptest"
 	"regexp"
 	"strings"
@@ -200,5 +201,40 @@ func TestHeader(t *testing.T) {
 	has(t, string(bar), "@media(max-width:46rem)", "font-size:calc(1.3*var(--rem))", ":host{--rem:calc(16px*", `<template shadowrootmode="open">`, ":host{--bar:#123}", "Sok &lt;b&gt;", `href="/auctions"`, `href="/cart"`, "ស្វែងរក")
 	if strings.Contains(string(bar), ":root") {
 		t.Error("the styles touch the page")
+	}
+}
+
+func TestRandom(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r, made := gin.New(), 0
+	err := New(Config{Router: r, URL: "https://shop.test", Random: true,
+		Categories: func(context.Context) ([]Category, error) { return []Category{{Slug: "toys", Name: "Toys"}}, nil },
+		Product:    func(context.Context, string) (*Detail, error) { return nil, nil },
+		Products: func(_ context.Context, q Query) ([]Product, string, error) {
+			if q.Popular && !q.Random {
+				return []Product{{Slug: "a", Name: "Popular thing"}}, "", nil
+			}
+			if !q.Random {
+				t.Errorf("not random: %+v", q)
+			}
+			if !q.Popular {
+				made++
+			}
+			return []Product{{Slug: "b", Name: fmt.Sprint("Thing ", made)}}, "", nil
+		}}).Init()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages := map[string]bool{}
+	for range 200 {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+		if w.Code != 200 || !strings.Contains(w.Body.String(), "Discover") {
+			t.Fatal(w.Code, w.Body)
+		}
+		pages[w.Body.String()] = true
+	}
+	if made != 5 || len(pages) != 5 {
+		t.Errorf("200 visits made %d pages, %d different", made, len(pages))
 	}
 }

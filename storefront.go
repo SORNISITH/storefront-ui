@@ -19,6 +19,7 @@ import (
 	"log/slog"
 	"maps"
 	"math"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -107,6 +108,7 @@ type Query struct {
 	Category string // slug, with its children
 	Search   string
 	Popular  bool   // most viewed first, else the newest
+	Random   bool   // other products every time, only with Config.Random
 	Sort     string // "cheap" | "dear", by price
 	Min, Max int64  // price in cents, 0 = all
 	InStock  bool   // not sold out
@@ -157,6 +159,7 @@ type Config struct {
 	Scale       float64                                                       // 1.5 (default), like ecommerce-ui
 	CSS         string                                                        // ":root{--primary:#a30}"
 	Fresh       time.Duration                                                 // time.Minute (default), how long the first page is kept
+	Random      bool                                                          // true -> random products on the first page, Products must know Query.Random
 	Logger      *slog.Logger                                                  // slog.Default() (default)
 }
 
@@ -166,7 +169,7 @@ type Module struct {
 	pages  *template.Template
 	texts  map[string]string
 	base   string
-	home   kept
+	homes  [5]kept // with Config.Random each visit gets one of them, else the first
 	site   kept
 }
 
@@ -439,7 +442,11 @@ type row struct {
 
 // handleHome [Route]: GET /
 func (m *Module) handleHome(c *gin.Context) {
-	body, err := m.home.get(m.config.Fresh, func() ([]byte, error) {
+	home := &m.homes[0]
+	if m.config.Random {
+		home = &m.homes[rand.IntN(len(m.homes))]
+	}
+	body, err := home.get(m.config.Fresh, func() ([]byte, error) {
 		// The page is for everyone: it is finished also when this visitor leaves.
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 20*time.Second)
 		defer cancel()
@@ -447,13 +454,19 @@ func (m *Module) handleHome(c *gin.Context) {
 		if err != nil {
 			return nil, err
 		}
+		popular := 16
+		if m.config.Random {
+			popular = 60 // 16 of the 60 most viewed
+		}
 		var data struct {
 			Rows         []row
 			Popular, New []Product
 			Next         string
+			Random       bool
 		}
+		data.Random = m.config.Random
 		for _, top := range children(all, "") {
-			found, _, err := m.config.Products(ctx, Query{Category: top.Slug, Popular: true, Limit: 4})
+			found, _, err := m.config.Products(ctx, Query{Category: top.Slug, Popular: true, Random: m.config.Random, Limit: 4})
 			if err != nil {
 				return nil, err
 			}
@@ -464,10 +477,14 @@ func (m *Module) handleHome(c *gin.Context) {
 				break
 			}
 		}
-		if data.Popular, _, err = m.config.Products(ctx, Query{Popular: true, Limit: 16}); err != nil {
+		if data.Popular, _, err = m.config.Products(ctx, Query{Popular: true, Limit: popular}); err != nil {
 			return nil, err
 		}
-		if data.New, data.Next, err = m.config.Products(ctx, Query{Limit: 24}); err != nil {
+		if data.Random {
+			rand.Shuffle(len(data.Popular), func(i, j int) { data.Popular[i], data.Popular[j] = data.Popular[j], data.Popular[i] })
+		}
+		data.Popular = data.Popular[:min(len(data.Popular), 16)]
+		if data.New, data.Next, err = m.config.Products(ctx, Query{Random: data.Random, Limit: 24}); err != nil {
 			return nil, err
 		}
 		return m.render("home", view{Title: m.config.Title, Path: "/", Data: data}, all)

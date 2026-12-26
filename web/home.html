@@ -3,7 +3,7 @@
 {{with .Data}}
 {{if .Popular}}<section class="row-of"><h2><a href="{{$.Base}}/popular">{{t "Popular"}}</a><a href="{{$.Base}}/popular">{{t "All"}}</a></h2><ul class="slide">{{range .Popular}}<li><a href="{{$.Base}}/p/{{.Slug}}">{{template "tile" .}}</a></li>{{end}}</ul></section>{{end}}
 {{if .Rows}}<div class="groups">{{range .Rows}}<section><h2><a href="{{$.Base}}/c/{{.Slug}}">{{.Name}}</a></h2><div class="four">{{range .Products}}<a href="{{$.Base}}/p/{{.Slug}}" title="{{.Name}}">{{template "pic" .}}<span class="title">{{.Name}}</span></a>{{end}}</div><a class="all" href="{{$.Base}}/c/{{.Slug}}">{{t "Look at all"}}</a></section>{{end}}</div>{{end}}
-{{if .New}}<section class="row-of plain"><h2><a href="{{$.Base}}/new">{{t "New products"}}</a>{{if .Next}}<a href="{{$.Base}}/new">{{t "All"}}</a>{{end}}</h2><ul class="shelf">{{range .New}}<li><a href="{{$.Base}}/p/{{.Slug}}">{{template "tile" .}}</a></li>{{end}}</ul></section>
-{{if .Next}}<p class="center"><a class="btn more" href="{{$.Base}}/new?cursor={{.Next}}">{{t "Show more"}}</a></p>{{end}}
+{{if .New}}<section class="row-of plain"><h2><a href="{{$.Base}}/new">{{if .Random}}{{t "Discover"}}{{else}}{{t "New products"}}{{end}}</a>{{if or .Next .Random}}<a href="{{$.Base}}/new">{{if .Random}}{{t "New products"}}{{else}}{{t "All"}}{{end}}</a>{{end}}</h2><ul class="shelf">{{range .New}}<li><a href="{{$.Base}}/p/{{.Slug}}">{{template "tile" .}}</a></li>{{end}}</ul></section>
+{{if or .Next .Random}}<p class="center"><a class="btn more" href="{{$.Base}}/new{{if .Next}}?cursor={{.Next}}{{end}}">{{t "Show more"}}</a></p>{{end}}
 {{else}}<p class="empty">{{t "Nothing found."}}</p>{{end}}
 {{end}}{{template "end" .}}{{end}}
