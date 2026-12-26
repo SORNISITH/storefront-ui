@@ -57,12 +57,22 @@ $('more')?.addEventListener('click', async e => {
   link.ariaBusy = 'false';
 });
 
-for (const a of document.querySelectorAll('.thumbs a')) a.addEventListener('click', e => {
-  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-  e.preventDefault();
-  $('big').href = a.href; $('big').firstElementChild.src = a.dataset.big;
-  document.querySelector('.thumbs [aria-current]').removeAttribute('aria-current'); a.setAttribute('aria-current', 'true');
-});
+// The small picture stays behind the big one until the big one is ready.
+const big = $('big'), sharp = big?.firstElementChild;
+const clear = () => { if (sharp.naturalWidth) big.style.backgroundImage = ''; };
+if (big) { sharp.addEventListener('load', clear); if (sharp.complete) clear(); }
+for (const a of document.querySelectorAll('.thumbs a')) {
+  const load = () => Object.assign(new Image(), { src: a.dataset.big });
+  a.addEventListener('pointerenter', load, { once: true });
+  a.addEventListener('click', async e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    big.href = a.href;
+    document.querySelector('.thumbs [aria-current]').removeAttribute('aria-current'); a.setAttribute('aria-current', 'true');
+    await load().decode().catch(() => {});
+    if (big.href === a.href) sharp.src = a.dataset.big;
+  });
+}
 
 const buy = $('buy'), quantity = buy?.elements.quantity;
 const choose = () => {

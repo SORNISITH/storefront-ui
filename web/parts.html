@@ -7,8 +7,7 @@
 {{with .Description}}<meta name="description" content="{{.}}">{{end}}
 {{if .Hide}}<meta name="robots" content="noindex">{{else}}<link rel="canonical" href="{{.Path}}">
 <meta property="og:site_name" content="{{.Config.Title}}"><meta property="og:type" content="{{if eq .Path (print .Config.URL .Base "/")}}website{{else}}article{{end}}"><meta property="og:url" content="{{.Path}}"><meta property="og:title" content="{{.Title}}">{{with .Description}}<meta property="og:description" content="{{.}}">{{end}}{{with .Image}}<meta property="og:image" content="{{.}}"><meta name="twitter:card" content="summary_large_image">{{end}}{{end}}
-<link rel="stylesheet" href="{{.Base}}/storefront/store.css">
-{{if .CSS}}<style>{{.CSS}}</style>{{end}}
+<style>{{.CSS}}</style>
 </head>
 <body>
 <a class="skip" href="#main">{{t "Go to the content"}}</a>

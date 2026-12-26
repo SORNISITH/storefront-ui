@@ -262,6 +262,11 @@ func (m *Module) full(path string) string {
 	return m.config.URL + path
 }
 
+// sheet [Private]: in every page, Firefox shows a page without style while it waits for a file.
+//
+//go:embed web/store.css
+var sheet string
+
 // view [Private]: what all pages need.
 type view struct {
 	Config      Config
@@ -281,7 +286,7 @@ type view struct {
 // render [Private]: makes one page.
 func (m *Module) render(name string, v view, all []Category) ([]byte, error) {
 	c := m.config
-	v.Config, v.Base, v.CSS = c, m.base, template.CSS(c.CSS)
+	v.Config, v.Base, v.CSS = c, m.base, template.CSS(sheet+c.CSS)
 	v.Path = m.full(m.base + v.Path)
 	if v.Description == "" {
 		v.Description = c.Description

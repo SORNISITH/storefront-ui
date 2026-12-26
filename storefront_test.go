@@ -76,7 +76,7 @@ func TestPages(t *testing.T) {
 		t.Error("the first page is not kept")
 	}
 	page := get("/p/red-shirt", 200)
-	has(t, page, `value="v1" data-price="$1,250.00" data-stock="3" checked`, `value="v0" data-price="$1.00" data-stock="0" disabled`, `content="https://example.com/api/files/A?w=800"`, `content="Soft cotton"`, `href="/c/shirts"`)
+	has(t, page, "--bar-ink:", `value="v1" data-price="$1,250.00" data-stock="3" checked`, `value="v0" data-price="$1.00" data-stock="0" disabled`, `content="https://example.com/api/files/A?w=800"`, `content="Soft cotton"`, `href="/c/shirts"`)
 	var info struct {
 		Name   string
 		Offers []struct{ Price, ItemCondition string }
