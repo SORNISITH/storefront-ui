@@ -123,7 +123,11 @@ type Query struct {
 type Link struct{ Name, URL string }
 
 // Language [Public]: one language to choose.
-type Language struct{ Code, Name string }
+type Language struct {
+	Code string // "km"
+	Name string // "ខ្មែរ"
+	Flag string // "/flags/km.svg", a small picture 3:2; "" -> none
+}
 
 // Config [Public]: settings and dependencies.
 type Config struct {
@@ -294,9 +298,9 @@ func (m *Module) prepare() error {
 }
 
 // signedIn [Private]: shows the links, the cart and the open orders of the last page at once, asks for the orders once a minute.
-const signedIn = `((r,api,rights,langs)=>{const $=id=>r.getElementById(id),menu=r.querySelector('.mine details');
-for(const kind of ['change','click'])r.addEventListener(kind,e=>{const at=e.target.closest('[data-lang]'),lang=kind==='change'?at?.value:at?.dataset.lang;if(lang)fetch(langs,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lang})}).then(()=>location.reload())});
-if(menu){if(rights)menu.addEventListener('toggle',()=>fetch(rights,{headers:{Accept:'application/json'}}).then(a=>a.ok?a.json():[]).then(p=>{if(p.length){$('manage').hidden=false;if(p[0].url)$('manage').href=p[0].url}}).catch(()=>{}),{once:true});document.addEventListener('click',e=>{if(!e.composedPath().includes(menu))menu.open=false});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;menu.firstElementChild.focus()}})}
+const signedIn = `((r,api,rights,langs)=>{const $=id=>r.getElementById(id),menu=r.querySelector('.mine [data-user]'),lists=[...r.querySelectorAll('.mine details')];
+r.addEventListener('click',e=>{const lang=e.target.closest('[data-lang]')?.dataset.lang;if(lang)fetch(langs,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lang})}).then(()=>location.reload())});
+if(menu&&rights)menu.addEventListener('toggle',()=>fetch(rights,{headers:{Accept:'application/json'}}).then(a=>a.ok?a.json():[]).then(p=>{if(p.length){$('manage').hidden=false;if(p[0].url)$('manage').href=p[0].url}}).catch(()=>{}),{once:true});for(const list of lists){document.addEventListener('click',e=>{if(!e.composedPath().includes(list))list.open=false});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&list.open){list.open=false;list.firstElementChild.focus()}})}
 (globalThis.nzOrders=()=>{try{const all=localStorage.nzCart,g=all===''||all&&all[0]==='g',n=g?all.slice(1):all;for(const e of r.querySelectorAll(g?'#enter':n?'[data-user]':'#none'))e.hidden=false;if(n>0&&$('count')){$('count').textContent=n;$('count').hidden=false}
 if(!$('orders'))return;const show=k=>{$('open').textContent=k;$('orders').hidden=!(k>0)},[k,at]=(localStorage.nzOrders||'0 0').split(' ');show(all?k:0);
 if(all&&Date.now()-at>6e4)fetch(api+'?limit=50',{headers:{Accept:'application/json'}}).then(a=>a.ok?a.json():{items:[]}).then(({items})=>{const k=items.filter(o=>!['delivered','returned','cancelled'].includes(o.status)).length;localStorage.nzOrders=k+' '+Date.now();show(k)}).catch(()=>{})}catch{}})()})`
