@@ -30,6 +30,7 @@ err := store.Init()
 | `Texts` | `map[string]string` | none; changes a text |
 | `Currency` | `string` | `"USD"`, prices in cents; `"KHR"` in riel |
 | `CartAPI` | `string` | none = no cart button |
+| `PreOrderAPI` | `string` | none; `"/api/contact"` of contact-api: a product without a price gets a pre-order form |
 | `CartURL` `LoginURL` | `string` | none |
 | `Links` | `[]Link{Name, URL}` | none; on top of the page |
 | `Account` | `[]Link{Name, URL}` | none; only for a signed-in person |

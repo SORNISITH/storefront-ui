@@ -96,6 +96,7 @@ type Config struct {
 	Texts       map[string]string                                             // {"Add to cart": "Buy"}
 	Currency    string                                                        // "USD" (default), prices in cents; "KHR" in riel
 	CartAPI     string                                                        // "/api/shop/cart", GET {"quantity"} and POST {"variant_id", "quantity"}; "" -> no cart
+	PreOrderAPI string                                                        // "/api/contact", contact-api: a product without a price gets a pre-order form; "" -> it costs 0
 	CartURL     string                                                        // "/shop#/cart"
 	Links       []Link                                                        // {{"Auctions", "/auctions"}}
 	Account     []Link                                                        // for a signed-in person: {{"Orders", "/shop#/orders"}}
@@ -182,7 +183,7 @@ func (m *Module) Init() error {
 	}
 	maps.Copy(m.texts, c.Texts)
 	var err error
-	m.pages, err = template.New("").Funcs(template.FuncMap{"t": m.text, "money": m.money, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
+	m.pages, err = template.New("").Funcs(template.FuncMap{"t": m.text, "money": m.money, "preorder": m.preOrder, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
 	if err != nil {
 		return fmt.Errorf("storefront-ui: %w", err)
 	}
@@ -228,6 +229,9 @@ func (m *Module) whole() bool {
 
 // money [Private]: writes a price, "$1,250.00".
 func (m *Module) money(cents int64) string {
+	if m.preOrder(cents) {
+		return m.text("Pre-order")
+	}
 	text, end := fmt.Sprint(cents), ""
 	if !m.whole() {
 		text, end = fmt.Sprint(cents/100), fmt.Sprintf(".%02d", cents%100)
@@ -287,8 +291,8 @@ func (m *Module) render(name string, v view, all []Category) ([]byte, error) {
 	}
 	v.Image = m.full(v.Image)
 	v.Top = children(all, "")
-	v.Settings = map[string]any{"base": m.base, "cart": c.CartAPI, "login": c.LoginURL, "texts": map[string]string{
-		"added": m.text("Added to the cart"), "error": m.text("Something went wrong, try again"), "left": m.text("Only {n} left"), "stock": m.text("In stock"), "sold": m.text("Sold out")}}
+	v.Settings = map[string]any{"base": m.base, "cart": c.CartAPI, "ask": c.PreOrderAPI, "login": c.LoginURL, "texts": map[string]string{
+		"added": m.text("Added to the cart"), "asked": m.text("Thank you. We contact you with the price."), "error": m.text("Something went wrong, try again"), "left": m.text("Only {n} left"), "stock": m.text("In stock"), "sold": m.text("Sold out")}}
 	var body bytes.Buffer
 	err := m.pages.ExecuteTemplate(&body, name, v)
 	return body.Bytes(), err
@@ -501,6 +505,9 @@ func short(text string) string {
 func (m *Module) info(p *Detail, path string) map[string]any {
 	offers := []map[string]any{}
 	for _, v := range p.Variants {
+		if m.preOrder(v.Cents) {
+			continue
+		}
 		price, stock, state := fmt.Sprintf("%d.%02d", v.Cents/100, v.Cents%100), "https://schema.org/OutOfStock", "https://schema.org/NewCondition"
 		if m.whole() {
 			price = fmt.Sprint(v.Cents)
@@ -529,6 +536,9 @@ func (m *Module) info(p *Detail, path string) map[string]any {
 	}
 	return out
 }
+
+// preOrder [Private]: true for a product without a price that people can ask for.
+func (m *Module) preOrder(cents int64) bool { return cents == 0 && m.config.PreOrderAPI != "" }
 
 // handleSuggest [Route]: GET /suggest?q=red
 func (m *Module) handleSuggest(c *gin.Context) {

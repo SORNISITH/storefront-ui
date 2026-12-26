@@ -30,6 +30,6 @@
 
 {{define "pic"}}{{if .Image}}<img class="pic" src="{{small .Image 400}}" alt="" loading="lazy" width="400" height="400">{{else}}<span class="pic" aria-hidden="true">{{letter .Name}}</span>{{end}}{{end}}
 
-{{define "tile"}}{{template "pic" .}}<span class="price">{{money .Cents}}</span><span class="title">{{.Name}}</span>{{if lt .Stock 1}}<span class="bad">{{t "Sold out"}}</span>{{else if .Brand}}<span class="muted">{{.Brand}}</span>{{end}}{{end}}
+{{define "tile"}}{{template "pic" .}}<span class="price">{{money .Cents}}</span><span class="title">{{.Name}}</span>{{if preorder .Cents}}{{else if lt .Stock 1}}<span class="bad">{{t "Sold out"}}</span>{{else if .Brand}}<span class="muted">{{.Brand}}</span>{{end}}{{end}}
 
 {{define "missing"}}{{template "top" .}}<h1>{{.Title}}</h1><p><a class="btn" href="{{.Base}}/">{{t "Look at the products"}}</a></p>{{template "end" .}}{{end}}

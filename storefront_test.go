@@ -122,3 +122,22 @@ func TestLang(t *testing.T) {
 		}
 	}
 }
+
+func TestPreOrder(t *testing.T) {
+	free := &Detail{Product: Product{Slug: "free", Name: "Desk"}, Variants: []Variant{{ID: "v", Name: "Desk"}}}
+	change := func(api string) func(c *Config) {
+		return func(c *Config) {
+			c.PreOrderAPI = api
+			c.Product = func(context.Context, string) (*Detail, error) { return free, nil }
+			c.Products = func(context.Context, Query) ([]Product, string, error) { return []Product{free.Product}, "", nil }
+		}
+	}
+	get, _ := shop(t, change("/api/contact"))
+	page, list := get("/p/free", 200), get("/new", 200)
+	if !strings.Contains(page, `id="ask"`) || strings.Contains(page, `id="buy"`) || strings.Contains(page, "0.00") || !strings.Contains(list, "Pre-order") || strings.Contains(list, `class="bad"`) {
+		t.Error("a product without a price has no pre-order form")
+	}
+	if get, _ = shop(t, change("")); strings.Contains(get("/p/free", 200), `id="ask"`) {
+		t.Error("a pre-order form without PreOrderAPI")
+	}
+}

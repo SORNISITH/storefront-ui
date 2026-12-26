@@ -86,3 +86,16 @@ if (buy) { choose(); buy.addEventListener('change', choose); buy.addEventListene
     showCount(out.quantity); say(set.texts.added);
   } catch (error) { say(error.message || set.texts.error, true); } finally { button.disabled = false; }
 }); }
+
+$('ask')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target, f = form.elements, button = form.querySelector('.primary');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const r = await fetch(set.ask, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ name: f.name.value, phone: f.phone.value, website: f.website.value, subject: ('Pre-order: ' + form.dataset.name).slice(0, 200), text: `${f.quantity.value} × ${form.dataset.name}\n${location.href}\n${f.note.value}` }) });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(out.error);
+    form.replaceChildren(form.querySelector('h1'), make('p', set.texts.asked, { role: 'status' }));
+  } catch (error) { say(error.message || set.texts.error, true); button.disabled = false; }
+});
