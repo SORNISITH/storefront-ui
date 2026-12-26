@@ -33,10 +33,15 @@ err := store.Init()
 | `PreOrderAPI` | `string` | none; `"/api/contact"` of contact-api: a product without a price gets a pre-order form |
 | `WishAPI` | `string` | none; `"/api/shop/wishes"`: a "Save" button |
 | `Reviews` | `string` | none; `"/comments/comments.js"` of `comment-ui`: reviews on `product:ID` |
-| `Shop` | `func(ctx, key string) (*Shop, error)` | none; pages of sellers, `key` is a slug or `Detail.Seller`, `nil` = 404 |
+| `Shop` | `func(ctx, key string) (*Shop, error)` | none; pages of sellers with cover, stars and numbers, `key` is a slug or `Detail.Seller`, `nil` = 404 |
+| `Person` | `func(ctx, key string) (*Shop, error)` | none; the same page for a buyer, `/u/:key`, not for search engines |
+| `OnView` | `func(c *gin.Context, id string)` | none; count a visit of a shop or a person, `member-api` |
+| `LikeAPI` | `string` | none; `"/api/members/likes"` of `member-api` |
 | `States` | `[]string` | none; conditions for the filter |
 | `Pages` | `[]Page{Slug, Title, Text}` | none; terms, privacy, contact; a line with `## ` is a title |
-| `CartURL` `LoginURL` | `string` | none |
+| `CartURL` `LoginURL` `LogoutURL` | `string` | none |
+| `RightsAPI` `ManageURL` | `string` | none; `"/api/rights"`, `"/shop#/admin"`: "Manage" in the account menu when the list is not empty |
+| `OrdersAPI` `OrdersURL` | `string` | none; `"/api/shop/orders"`, `"/shop#/orders"`: link with the number of open orders, hidden without one |
 | `Links` | `[]Link{Name, URL}` | none; on top of the page |
 | `Account` | `[]Link{Name, URL}` | none; only for a signed-in person |
 | `Files` | `string` | none; `"/api/files"`: small pictures of `file-api` |
@@ -64,7 +69,8 @@ storefrontui.Config{
 ## API
 
 - `storefrontui.New(config Config) *Module`, `(m *Module) Init() error`
-- Types: `Category`, `Product`, `Detail`, `Variant`, `Fact`, `Query`, `Link`
+- `storefrontui.Header(config Config) (template.HTML, error)`: the bar with logo, search and links for other modules, `auctionui.Config{Header: bar}`
+- Types: `Category`, `Product`, `Detail`, `Variant`, `Fact`, `Query`, `Link`, `Shop`, `Page`
 
 ## Endpoints
 
@@ -73,6 +79,7 @@ storefrontui.Config{
 | `GET` | `/` | popular, categories with 4 pictures, new products |
 | `GET` | `/c/:slug` `/s/:slug` `/popular` `/new` | products of a category or a seller, `?cursor=` for the next page |
 | `GET` | `/c/:slug?sort=cheap&min=&max=&stock=1&sale=1&state=used` | filter, also for `/search` `/s/:slug`; `sort`: `cheap`, `dear`, `popular` |
+| `GET` | `/u/:key` | page of a buyer |
 | `GET` | `/info/:slug` | a text of `Pages` |
 | `GET` | `/p/:slug` | one product with data for search engines (schema.org) |
 | `GET` | `/search?q=red` | results |

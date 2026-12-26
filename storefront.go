@@ -3,7 +3,7 @@
 //	store := storefrontui.New(storefrontui.Config{Router: r, URL: "https://example.com", Categories: categories, Products: products, Product: product})
 //	err := store.Init()
 //
-// Routes: GET /  /popular  /new  /c/:slug  /s/:slug  /p/:slug  /info/:slug  /search  /suggest  /sitemap.xml  /robots.txt
+// Routes: GET /  /popular  /new  /c/:slug  /s/:slug  /u/:slug  /p/:slug  /info/:slug  /search  /suggest  /sitemap.xml  /robots.txt
 // Custom: Config{Title: "Sok Shop", Lang: "km", CartAPI: "/api/shop/cart", Texts: map[string]string{"Add to cart": "Buy"}}
 package storefrontui
 
@@ -21,6 +21,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -87,7 +88,15 @@ type Shop struct {
 	About    string
 	Phone    string
 	Image    string
+	Cover    string // wide picture on top
 	Province string
+	Verified bool    // you have seen the ID of the owner
+	Stars    float64 // 4.5, average of the reviews
+	Reviews  int64
+	Topic    string // "shop:ann", for Config.Reviews; "" -> no reviews
+	Likes    int64
+	Numbers  []Fact    // {{"Orders", "12"}}
+	Since    time.Time // the first day here
 }
 
 // Page [Public]: a text of your shop, "## " starts a title: {"terms", "Terms", "## Payment\nYou pay to the seller."}.
@@ -129,11 +138,19 @@ type Config struct {
 	WishAPI     string                                                        // "/api/shop/wishes", PUT and DELETE {WishAPI}/{Detail.ID}; "" -> no "Save" button
 	Reviews     string                                                        // "/comments/comments.js", script of comment-ui; "" -> no reviews
 	Shop        func(ctx context.Context, key string) (*Shop, error)          // by slug or Detail.Seller, nil = 404; nil -> no pages for sellers
+	Person      func(ctx context.Context, key string) (*Shop, error)          // a buyer for /u/:key, nil = 404; nil -> no pages for people
+	OnView      func(c *gin.Context, id string)                               // somebody opened the page of a shop or a person
+	LikeAPI     string                                                        // "/api/members/likes", member-api: GET PUT DELETE {LikeAPI}/{Shop.ID}; "" -> no likes
 	States      []string                                                      // []string{"new", "used"}, for the filter
 	Pages       []Page                                                        // {{"privacy", "Privacy", text}}, on /info/privacy and at the end of every page
 	CartURL     string                                                        // "/shop#/cart"
 	Links       []Link                                                        // {{"Auctions", "/auctions"}}
-	Account     []Link                                                        // for a signed-in person: {{"Orders", "/shop#/orders"}}
+	Account     []Link                                                        // menu of a signed-in person: {{"Orders", "/shop#/orders"}}
+	OrdersAPI   string                                                        // "/api/shop/orders" of order-api: shows a link with the number of open orders
+	OrdersURL   string                                                        // "/shop#/orders"
+	RightsAPI   string                                                        // "/api/rights": JSON list of manage pages; not empty -> "Manage" in the account menu, opens the "url" of the first or ManageURL
+	ManageURL   string                                                        // "/shop#/admin"
+	LogoutURL   string                                                        // "/api/logout", in the account menu
 	LoginURL    string                                                        // "/login"
 	Files       string                                                        // "/api/files", small pictures of file-api
 	Theme       string                                                        // "auto" (default) | "light" | "dark"
@@ -205,24 +222,8 @@ func (m *Module) Init() error {
 	case !(c.Scale >= 0.5 && c.Scale <= 3):
 		return errors.New("storefront-ui: Scale must be 0.5 to 3")
 	}
-	m.texts = map[string]string{}
-	if c.Lang != "en" {
-		source, err := web.ReadFile("web/" + c.Lang + ".json")
-		if err != nil {
-			return fmt.Errorf("storefront-ui: unknown Lang %q", c.Lang)
-		}
-		if err := json.Unmarshal(source, &m.texts); err != nil {
-			return fmt.Errorf("storefront-ui: %w", err)
-		}
-	}
-	maps.Copy(m.texts, c.Texts)
-	var err error
-	m.pages, err = template.New("").Funcs(template.FuncMap{"t": m.text, "money": m.money, "preorder": m.preOrder, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
-	if err != nil {
-		return fmt.Errorf("storefront-ui: %w", err)
-	}
-	if group, ok := c.Router.(interface{ BasePath() string }); ok {
-		m.base = strings.TrimRight(group.BasePath(), "/")
+	if err := m.prepare(); err != nil {
+		return err
 	}
 	r := c.Router
 	r.GET("/", m.handleHome)
@@ -233,6 +234,9 @@ func (m *Module) Init() error {
 	r.GET("/p/:slug", m.handleProduct)
 	if c.Shop != nil {
 		r.GET("/s/:slug", m.handleList)
+	}
+	if c.Person != nil {
+		r.GET("/u/:slug", m.handlePerson)
 	}
 	if len(c.Pages) > 0 {
 		r.GET("/info/:slug", m.handlePage)
@@ -252,6 +256,61 @@ func (m *Module) Init() error {
 		})
 	}
 	return nil
+}
+
+// prepare [Private]: reads the texts and templates.
+func (m *Module) prepare() error {
+	c := m.config
+	m.texts = map[string]string{}
+	if c.Lang != "en" {
+		source, err := web.ReadFile("web/" + c.Lang + ".json")
+		if err != nil {
+			return fmt.Errorf("storefront-ui: unknown Lang %q", c.Lang)
+		}
+		if err := json.Unmarshal(source, &m.texts); err != nil {
+			return fmt.Errorf("storefront-ui: %w", err)
+		}
+	}
+	maps.Copy(m.texts, c.Texts)
+	var err error
+	m.pages, err = template.New("").Funcs(template.FuncMap{"t": m.text, "money": m.money, "preorder": m.preOrder, "like": func() bool { return m.config.LikeAPI != "" }, "js": func() template.JS { return signedIn }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
+	if err != nil {
+		return fmt.Errorf("storefront-ui: %w", err)
+	}
+	if group, ok := c.Router.(interface{ BasePath() string }); ok {
+		m.base = strings.TrimRight(group.BasePath(), "/")
+	}
+	return nil
+}
+
+// signedIn [Private]: shows the links, the cart and the open orders of the last page at once, asks for the orders once a minute.
+const signedIn = `((r,api,rights)=>{const $=id=>r.getElementById(id),menu=r.querySelector('.mine details');
+if(menu){if(rights)menu.addEventListener('toggle',()=>fetch(rights,{headers:{Accept:'application/json'}}).then(a=>a.ok?a.json():[]).then(p=>{if(p.length){$('manage').hidden=false;if(p[0].url)$('manage').href=p[0].url}}).catch(()=>{}),{once:true});document.addEventListener('click',e=>{if(!e.composedPath().includes(menu))menu.open=false});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;menu.firstElementChild.focus()}})}
+(globalThis.nzOrders=()=>{try{const all=localStorage.nzCart,g=all===''||all&&all[0]==='g',n=g?all.slice(1):all;for(const e of r.querySelectorAll(g?'#enter':n?'[data-user]':'#none'))e.hidden=false;if(n>0&&$('count')){$('count').textContent=n;$('count').hidden=false}
+if(!$('orders'))return;const show=k=>{$('open').textContent=k;$('orders').hidden=!(k>0)},[k,at]=(localStorage.nzOrders||'0 0').split(' ');show(all?k:0);
+if(all&&Date.now()-at>6e4)fetch(api+'?limit=50',{headers:{Accept:'application/json'}}).then(a=>a.ok?a.json():{items:[]}).then(({items})=>{const k=items.filter(o=>!['delivered','returned','cancelled'].includes(o.status)).length;localStorage.nzOrders=k+' '+Date.now();show(k)}).catch(()=>{})}catch{}})()})`
+
+var rems = regexp.MustCompile(`@media[^{]*|-?\d*\.?\d+rem`)
+
+// Header [Public]: the bar with logo, search, links and cart for the pages of other modules: auctionui.Config{Header: header}; it needs no Router.
+func Header(config Config) (template.HTML, error) {
+	m := New(config)
+	if err := m.prepare(); err != nil {
+		return "", err
+	}
+	// Inside a shadow root, so its styles and the styles of the page do not touch each other.
+	style := strings.ReplaceAll(sheet+m.config.CSS, ":root", ":host") + fmt.Sprintf(":host{--scale:%g;color-scheme:inherit;display:contents;font:.95rem/1.5 var(--font)}", m.config.Scale)
+	// "rem" is the letter size of the other page, --rem is the one of the shop, so the bar has the same size everywhere.
+	style = strings.ReplaceAll(style, "html{font-size:", ":host{--rem:")
+	style = rems.ReplaceAllStringFunc(style, func(s string) string {
+		if n, ok := strings.CutSuffix(s, "rem"); ok {
+			return "calc(" + n + "*var(--rem))"
+		}
+		return s // the width of a screen
+	})
+	var body bytes.Buffer
+	err := m.pages.ExecuteTemplate(&body, "outside", view{Config: m.config, Base: m.base, CSS: template.CSS(style)})
+	return template.HTML(body.String()), err
 }
 
 // text [Private]: returns a text in the language of the shop.
@@ -336,7 +395,7 @@ func (m *Module) render(name string, v view, all []Category) ([]byte, error) {
 	}
 	v.Image = m.full(v.Image)
 	v.Top = children(all, "")
-	v.Settings = map[string]any{"base": m.base, "cart": c.CartAPI, "ask": c.PreOrderAPI, "wish": c.WishAPI, "login": c.LoginURL, "texts": map[string]string{
+	v.Settings = map[string]any{"base": m.base, "cart": c.CartAPI, "ask": c.PreOrderAPI, "wish": c.WishAPI, "like": c.LikeAPI, "login": c.LoginURL, "texts": map[string]string{
 		"added": m.text("Added to the cart"), "asked": m.text("Thank you. We contact you with the price."), "error": m.text("Something went wrong, try again"), "left": m.text("Only {n} left"), "stock": m.text("In stock"), "sold": m.text("Sold out"), "save": m.text("Save"), "saved": m.text("Saved")}}
 	var body bytes.Buffer
 	err := m.pages.ExecuteTemplate(&body, name, v)
@@ -519,6 +578,9 @@ func (m *Module) handleList(c *gin.Context) {
 			return
 		}
 		v.Title, v.Description, v.Image, q.Seller, q.Category, data.Shop = shop.Name, short(shop.About), shop.Image, shop.ID, "", shop
+		if m.config.OnView != nil && q.Cursor == "" {
+			m.config.OnView(c, shop.ID)
+		}
 	default:
 		names := map[string]Category{}
 		for _, one := range all {
@@ -552,6 +614,31 @@ func (m *Module) handleList(c *gin.Context) {
 	}
 	v.Data = data
 	body, err := m.render("list", v, all)
+	m.send(c, http.StatusOK, body, err)
+}
+
+// handlePerson [Route]: GET /u/:slug
+func (m *Module) handlePerson(c *gin.Context) {
+	ctx := c.Request.Context()
+	all, err := m.config.Categories(ctx)
+	if err != nil {
+		m.send(c, 0, nil, err)
+		return
+	}
+	person, err := m.config.Person(ctx, c.Param("slug"))
+	if err != nil {
+		m.send(c, 0, nil, err)
+		return
+	}
+	if person == nil {
+		m.missing(c, all)
+		return
+	}
+	if m.config.OnView != nil {
+		m.config.OnView(c, person.ID)
+	}
+	// People do not want to be found by their name.
+	body, err := m.render("person", view{Title: person.Name, Path: "/u/" + url.PathEscape(c.Param("slug")), Hide: true, Data: person}, all)
 	m.send(c, http.StatusOK, body, err)
 }
 

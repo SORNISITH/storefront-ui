@@ -11,13 +11,7 @@
 </head>
 <body>
 <a class="skip" href="#main">{{t "Go to the content"}}</a>
-<header>
-  <a class="name" href="{{.Base}}/">{{.Config.Title}}</a>
-  <form id="search" role="search" action="{{.Base}}/search"><input type="search" name="q" value="{{.Search}}" placeholder="{{t "Search"}}" aria-label="{{t "Search"}}" autocomplete="off" maxlength="100" required><button aria-label="{{t "Search"}}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500L21 21"/></svg></button><div id="found" hidden></div></form>
-  <nav>{{range .Config.Links}}<a href="{{.URL}}">{{.Name}}</a>{{end}}{{range .Config.Account}}<a href="{{.URL}}" data-user hidden>{{.Name}}</a>{{end}}{{if .Config.LoginURL}}<a href="{{.Config.LoginURL}}" id="enter" hidden>{{t "Sign in"}}</a>{{end}}</nav>
-  {{if .Config.CartURL}}<a class="cart" href="{{.Config.CartURL}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l2.500 11h11L21 7H6"/><circle cx="9" cy="19.500" r="1.500"/><circle cx="17" cy="19.500" r="1.500"/></svg><span>{{t "Cart"}}</span> <b id="count" hidden></b></a>{{end}}
-  <script>try{let n=localStorage.nzCart;const g=n===''||n&&n[0]==='g';if(g)n=n.slice(1);for(const e of document.querySelectorAll(g?'#enter':n?'[data-user]':'#none'))e.hidden=false;if(n>0){const c=document.getElementById('count');c.textContent=n;c.hidden=false}}catch{}</script>
-</header>
+{{template "bar" .}}<script>{{js}}(document,{{.Config.OrdersAPI}},{{.Config.RightsAPI}})</script>
 <main id="main" tabindex="-1">{{end}}
 
 {{define "end"}}</main>
@@ -35,3 +29,30 @@
 {{define "info"}}{{template "top" .}}<article class="box info"><h1>{{.Title}}</h1>{{range .Data}}{{if .Head}}<h2>{{.Text}}</h2>{{else}}<p>{{.Text}}</p>{{end}}{{end}}</article>{{template "end" .}}{{end}}
 
 {{define "missing"}}{{template "top" .}}<h1>{{.Title}}</h1><p><a class="btn" href="{{.Base}}/">{{t "Look at the products"}}</a></p>{{template "end" .}}{{end}}
+
+{{define "bar"}}<header>
+  <a class="name" href="{{.Base}}/">{{.Config.Title}}</a>
+  <form id="search" role="search" action="{{.Base}}/search"><input type="search" name="q" value="{{.Search}}" placeholder="{{t "Search"}}" aria-label="{{t "Search"}}" autocomplete="off" maxlength="100" required><button aria-label="{{t "Search"}}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500L21 21"/></svg></button><div id="found" hidden></div></form>
+  <nav>{{range .Config.Links}}<a href="{{.URL}}">{{t .Name}}</a>{{end}}</nav>
+  <div class="mine">
+    {{if .Config.OrdersAPI}}<a href="{{.Config.OrdersURL}}" id="orders" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg><span>{{t "Orders"}}</span> <b id="open"></b></a>{{end}}
+    {{if .Config.LoginURL}}<a href="{{.Config.LoginURL}}" id="enter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c0-7 16-7 16 0"/></svg><span>{{t "Sign in"}}</span></a>{{end}}
+    {{if or .Config.Account .Config.LogoutURL}}<details data-user hidden><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c0-7 16-7 16 0"/></svg><span>{{t "Account"}}</span></summary><div class="menu">{{range .Config.Account}}<a href="{{.URL}}">{{t .Name}}</a>{{end}}{{if .Config.RightsAPI}}<a href="{{.Config.ManageURL}}" id="manage" hidden>{{t "Manage"}}</a>{{end}}{{if .Config.LogoutURL}}<form method="post" action="{{.Config.LogoutURL}}"><button>{{t "Sign out"}}</button></form>{{end}}</div></details>{{end}}
+    {{if .Config.CartURL}}<a class="cart" href="{{.Config.CartURL}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l2.500 11h11L21 7H6"/><circle cx="9" cy="19.500" r="1.500"/><circle cx="17" cy="19.500" r="1.500"/></svg><span>{{t "Cart"}}</span> <b id="count" hidden></b></a>{{end}}
+  </div>
+</header>{{end}}
+
+{{define "outside"}}<div class="nz-bar"><template shadowrootmode="open"><style>{{.CSS}}</style>{{template "bar" .}}</template></div><script>{{js}}(document.currentScript.previousElementSibling.shadowRoot,{{.Config.OrdersAPI}},{{.Config.RightsAPI}})</script>{{end}}
+
+{{define "face"}}{{if .Image}}<img src="{{small .Image 400}}" alt="" width="128" height="128">{{else}}<span class="pic" aria-hidden="true">{{letter .Name}}</span>{{end}}{{end}}
+
+{{define "ok"}}<span class="ok" title="{{t "We have seen the ID document."}}">✓ {{t "Verified"}}</span>{{end}}
+
+{{define "hero"}}<section class="hero"><div class="cover">{{if .Cover}}<img src="{{small .Cover 1600}}" alt="" fetchpriority="high">{{end}}</div>
+<div class="who"><div class="face">{{template "face" .}}</div><div><h1>{{.Name}}{{if .Verified}} {{template "ok"}}{{end}}</h1><p class="muted">{{with .Province}}{{t .}}{{end}}{{if .Phone}}{{if .Province}}, {{end}}<a href="tel:{{.Phone}}">{{.Phone}}</a>{{end}}</p></div>{{if like}}<button type="button" id="like" data-id="{{.ID}}" aria-pressed="false"><span>♡</span> <b>{{.Likes}}</b> {{t "Likes"}}</button>{{end}}</div>
+<dl class="numbers"><div><dt>{{t "Rating"}}</dt><dd>{{if .Reviews}}<a href="#reviews">★ {{stars .Stars}}</a> <small>({{.Reviews}})</small>{{else}}–{{end}}</dd></div>{{range .Numbers}}<div><dt>{{t .Name}}</dt><dd>{{.Text}}</dd></div>{{end}}{{if not .Since.IsZero}}<div><dt>{{t "Here since"}}</dt><dd>{{.Since.Year}}</dd></div>{{end}}</dl>
+{{if .About}}<p class="text about">{{.About}}</p>{{end}}</section>{{end}}
+
+{{define "reviews"}}<section class="row-of" id="reviews" aria-label="{{t "Reviews"}}"><nz-comments topic="{{.}}" stars></nz-comments></section>{{end}}
+
+{{define "person"}}{{template "top" .}}{{template "hero" .Data}}{{if and .Config.Reviews .Data.Topic}}{{template "reviews" .Data.Topic}}<script type="module" src="{{.Config.Reviews}}"></script>{{end}}{{template "end" .}}{{end}}

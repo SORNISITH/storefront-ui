@@ -11,7 +11,11 @@ const showCount = n => {
   if (e) { e.textContent = n; e.hidden = !n; }
   if ($('enter')) $('enter').hidden = !out;
   for (const link of document.querySelectorAll('[data-user]')) link.hidden = out;
-  try { localStorage.nzCart = guest ? "g" + n : n; } catch { /* no storage */ }
+  try {
+    const now = guest ? "g" + n : String(n), old = localStorage.nzCart ?? '';
+    localStorage.nzCart = now;
+    if (!old || !now || (old[0] === 'g') !== guest) { delete localStorage.nzOrders; nzOrders(); } // somebody else now
+  } catch { /* no storage */ }
 };
 
 const count = async () => {
@@ -123,6 +127,25 @@ if (wish) {
       paint(on);
       try { localStorage.nzWishes = JSON.stringify(on ? [...list(), id].slice(-500) : list().filter(one => one !== id)); } catch { /* no storage */ }
     } catch (error) { say(error.message || set.texts.error, true); } finally { wish.disabled = false; }
+  });
+}
+
+// Like a shop or a person.
+const like = $('like');
+if (like) {
+  const at = `${set.like}/${encodeURIComponent(like.dataset.id)}`;
+  const paint = ({ likes, liked }) => { like.setAttribute('aria-pressed', liked); like.firstElementChild.textContent = liked ? '♥' : '♡'; like.querySelector('b').textContent = likes; };
+  const send = async method => {
+    const r = await fetch(at, { method, headers: { Accept: 'application/json' } });
+    if (r.status === 401 && set.login) { location.href = set.login; return; }
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(out.error);
+    paint(out);
+  };
+  send('GET').catch(() => {});
+  like.addEventListener('click', async () => {
+    like.disabled = true;
+    try { await send(like.getAttribute('aria-pressed') === 'true' ? 'DELETE' : 'PUT'); } catch (error) { say(error.message || set.texts.error, true); } finally { like.disabled = false; }
   });
 }
 

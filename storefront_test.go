@@ -144,6 +144,7 @@ func TestPreOrder(t *testing.T) {
 
 func TestSellers(t *testing.T) {
 	var asked Query
+	var seen []string
 	get, _ := shop(t, func(c *Config) {
 		old := c.Products
 		c.Products = func(ctx context.Context, q Query) ([]Product, string, error) {
@@ -160,8 +161,10 @@ func TestSellers(t *testing.T) {
 			if key != "ann" && key != "u1" {
 				return nil, nil
 			}
-			return &Shop{ID: "u1", Slug: "ann", Name: "Ann <b>", Phone: "012"}, nil
+			return &Shop{ID: "u1", Slug: "ann", Name: "Ann <b>", Phone: "012", Cover: "/cover.jpg", Verified: true, Stars: 4.25, Reviews: 3, Topic: "shop:u1", Likes: 7, Numbers: []Fact{{"Orders", "12"}}}, nil
 		}
+		c.Person, c.LikeAPI = c.Shop, "/api/members/likes"
+		c.OnView = func(_ *gin.Context, id string) { seen = append(seen, id) }
 		product := c.Product
 		c.Product = func(ctx context.Context, slug string) (*Detail, error) {
 			d, err := product(ctx, slug)
@@ -175,9 +178,27 @@ func TestSellers(t *testing.T) {
 	if want := (Query{Seller: "u1", Sort: "dear", Min: 250, InStock: true, State: "used", Limit: 48}); asked != want {
 		t.Errorf("%+v", asked)
 	}
+	for _, page := range []string{"/s/ann", "/u/ann"} {
+		has(t, get(page, 200), `src="/cover.jpg"`, "✓ Verified", "★ 4.2", `id="like" data-id="u1"`, "<b>7</b>", "<dt>Orders</dt><dd>12</dd>", `topic="shop:u1"`)
+	}
 	get("/s/bob", 404)
+	get("/u/bob", 404)
+	if len(seen) != 3 {
+		t.Error(seen)
+	}
 	has(t, get("/p/red-shirt", 200), `href="/s/ann"`, `id="wish" data-id="p1"`, `topic="product:p1"`, `<s id="was">$1,500.00</s>`, `"ratingValue":"4.5"`)
 	has(t, get("/info/terms", 200), "<h2>Payment</h2><p>You pay &lt;b&gt;to the seller.</p><p>Thanks</p>", `href="/info/terms">Terms`)
 	get("/info/none", 404)
 	has(t, get("/sitemap.xml", 200), "/info/terms</loc>")
+}
+
+func TestHeader(t *testing.T) {
+	bar, err := Header(Config{Title: "Sok <b>", CSS: ":root{--bar:#123}", Links: []Link{{"Auctions", "/auctions"}}, CartURL: "/cart", Lang: "km"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	has(t, string(bar), "@media(max-width:46rem)", "font-size:calc(1.3*var(--rem))", ":host{--rem:calc(16px*", `<template shadowrootmode="open">`, ":host{--bar:#123}", "Sok &lt;b&gt;", `href="/auctions"`, `href="/cart"`, "ស្វែងរក")
+	if strings.Contains(string(bar), ":root") {
+		t.Error("the styles touch the page")
+	}
 }
