@@ -1,0 +1,5 @@
+{
+  "Go to the content": "ទៅកាន់មាតិកា", "Search": "ស្វែងរក", "Sign in": "ចូលគណនី", "Cart": "កន្ត្រក", "Categories": "ប្រភេទ", "Home": "ទំព័រដើម", "Popular": "ពេញនិយម", "All": "ទាំងអស់", "Look at all": "មើលទាំងអស់", "New products": "ទំនិញថ្មីៗ", "Show more": "បង្ហាញបន្ថែម", "Nothing found.": "រកមិនឃើញទេ។", "Page not found": "រកទំព័រមិនឃើញ", "Look at the products": "មើលទំនិញ",
+  "Results for \"{q}\"": "លទ្ធផលសម្រាប់ \"{q}\"", "Picture": "រូបភាព", "Options": "ជម្រើស", "Sold out": "អស់ពីស្តុក", "In stock": "មានក្នុងស្តុក", "Only {n} left": "នៅសល់តែ {n}", "Quantity": "ចំនួន", "Add to cart": "ដាក់ចូលកន្ត្រក", "Added to the cart": "បានដាក់ចូលកន្ត្រក", "Description": "ការពិពណ៌នា", "More like this": "ទំនិញស្រដៀងគ្នា", "Something went wrong, try again": "មានបញ្ហា សូមព្យាយាមម្តងទៀត",
+  "Condition": "សភាព", "new": "ថ្មី", "used": "ប្រើរួច", "refurbished": "ជួសជុលឡើងវិញ", "junk": "ខូច សម្រាប់គ្រឿងបន្លាស់"
+}

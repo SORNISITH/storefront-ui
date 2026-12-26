@@ -1,0 +1,35 @@
+{{define "top"}}<!doctype html>
+<html lang="{{.Config.Lang}}" data-theme="{{.Config.Theme}}" style="--scale:{{.Config.Scale}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}{{if ne .Title .Config.Title}} | {{.Config.Title}}{{end}}</title>
+{{with .Description}}<meta name="description" content="{{.}}">{{end}}
+{{if .Hide}}<meta name="robots" content="noindex">{{else}}<link rel="canonical" href="{{.Path}}">
+<meta property="og:site_name" content="{{.Config.Title}}"><meta property="og:type" content="{{if eq .Path (print .Config.URL .Base "/")}}website{{else}}article{{end}}"><meta property="og:url" content="{{.Path}}"><meta property="og:title" content="{{.Title}}">{{with .Description}}<meta property="og:description" content="{{.}}">{{end}}{{with .Image}}<meta property="og:image" content="{{.}}"><meta name="twitter:card" content="summary_large_image">{{end}}{{end}}
+<link rel="stylesheet" href="{{.Base}}/storefront/store.css">
+{{if .CSS}}<style>{{.CSS}}</style>{{end}}
+</head>
+<body>
+<a class="skip" href="#main">{{t "Go to the content"}}</a>
+<header>
+  <a class="name" href="{{.Base}}/">{{.Config.Title}}</a>
+  <form id="search" role="search" action="{{.Base}}/search"><input type="search" name="q" value="{{.Search}}" placeholder="{{t "Search"}}" aria-label="{{t "Search"}}" autocomplete="off" maxlength="100" required><button aria-label="{{t "Search"}}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.500 15.500L21 21"/></svg></button><div id="found" hidden></div></form>
+  <nav>{{range .Config.Links}}<a href="{{.URL}}">{{.Name}}</a>{{end}}{{range .Config.Account}}<a href="{{.URL}}" data-user hidden>{{.Name}}</a>{{end}}{{if .Config.LoginURL}}<a href="{{.Config.LoginURL}}" id="enter" hidden>{{t "Sign in"}}</a>{{end}}</nav>
+  {{if .Config.CartURL}}<a class="cart" href="{{.Config.CartURL}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l2.500 11h11L21 7H6"/><circle cx="9" cy="19.500" r="1.500"/><circle cx="17" cy="19.500" r="1.500"/></svg><span>{{t "Cart"}}</span> <b id="count" hidden></b></a>{{end}}
+</header>
+<main id="main" tabindex="-1">{{end}}
+
+{{define "end"}}</main>
+<footer><b>{{.Config.Title}}</b><nav aria-label="{{t "Categories"}}">{{range .Top}}<a href="{{$.Base}}/c/{{.Slug}}">{{.Name}}</a>{{end}}</nav></footer>
+<div id="note" role="status" hidden></div>
+<script type="application/json" id="settings">{{.Settings}}</script>
+<script type="module" src="{{.Base}}/storefront/store.js"></script>
+</body>
+</html>{{end}}
+
+{{define "pic"}}{{if .Image}}<img class="pic" src="{{small .Image 400}}" alt="" loading="lazy" width="400" height="400">{{else}}<span class="pic" aria-hidden="true">{{letter .Name}}</span>{{end}}{{end}}
+
+{{define "tile"}}{{template "pic" .}}<span class="price">{{money .Cents}}</span><span class="title">{{.Name}}</span>{{if lt .Stock 1}}<span class="bad">{{t "Sold out"}}</span>{{else if .Brand}}<span class="muted">{{.Brand}}</span>{{end}}{{end}}
+
+{{define "missing"}}{{template "top" .}}<h1>{{.Title}}</h1><p><a class="btn" href="{{.Base}}/">{{t "Look at the products"}}</a></p>{{template "end" .}}{{end}}

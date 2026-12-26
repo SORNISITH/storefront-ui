@@ -1,0 +1,20 @@
+{{define "product"}}{{template "top" .}}{{with .Data}}
+<nav class="crumbs"><a href="{{$.Base}}/">{{t "Home"}}</a>{{if .Kind.Slug}} / <a href="{{$.Base}}/c/{{.Kind.Slug}}">{{.Kind.Name}}</a>{{end}}</nav>
+<div class="product">
+  <div class="look">{{if .Images}}<a id="big" href="{{index .Images 0}}"><img class="pic" src="{{small (index .Images 0) 800}}" alt="{{.Name}}" width="800" height="800" fetchpriority="high"></a>{{if gt (len .Images) 1}}<div class="thumbs">{{range $i, $image := .Images}}<a href="{{$image}}" data-big="{{small $image 800}}"{{if not $i}} aria-current="true"{{end}}><img class="pic" src="{{small $image 200}}" alt="{{t "Picture"}} {{$i}}" loading="lazy" width="200" height="200"></a>{{end}}</div>{{end}}{{else}}{{template "pic" .Product}}{{end}}</div>
+  <div>
+    <form id="buy" class="box">
+      {{if .Brand}}<p class="brand">{{.Brand}}</p>{{end}}<h1>{{.Name}}</h1>
+      {{if .Variants}}{{$pick := index .Variants .Pick}}<p class="price" id="price">{{money $pick.Cents}}</p>
+      <fieldset class="options"{{if eq (len .Variants) 1}} hidden{{end}}><legend class="only">{{t "Options"}}</legend>{{$p := .}}{{range $i, $v := .Variants}}<label><input type="radio" name="variant_id" value="{{.ID}}" data-price="{{money .Cents}}" data-stock="{{.Stock}}"{{if eq $i $p.Pick}} checked{{end}}{{if lt .Stock 1}} disabled{{end}}>{{or .Name $p.Name}}</label>{{end}}</fieldset>
+      <p class="muted" id="stock">{{if lt $pick.Stock 1}}{{t "Sold out"}}{{else}}{{t "In stock"}}{{end}}</p>
+      {{if $.Config.CartAPI}}<div class="row"><input class="qty" name="quantity" type="number" min="1" max="{{$pick.Stock}}" value="1" required aria-label="{{t "Quantity"}}"{{if lt $pick.Stock 1}} disabled{{end}}><button class="primary"{{if lt $pick.Stock 1}} disabled{{end}}>{{t "Add to cart"}}</button></div>{{end}}
+      {{else}}<p class="bad">{{t "Sold out"}}</p>{{end}}
+    </form>
+    {{if .Description}}<section class="box"><h2>{{t "Description"}}</h2><p class="text">{{.Description}}</p></section>{{end}}
+    {{if .Facts}}<table>{{range .Facts}}<tr><th>{{t .Name}}</th><td>{{t .Text}}</td></tr>{{end}}</table>{{end}}
+  </div>
+</div>
+{{if .Near}}<section class="row-of"><h2><a href="{{$.Base}}/c/{{.Kind.Slug}}">{{t "More like this"}}</a><a href="{{$.Base}}/c/{{.Kind.Slug}}">{{t "All"}}</a></h2><ul class="slide">{{range .Near}}<li><a href="{{$.Base}}/p/{{.Slug}}">{{template "tile" .}}</a></li>{{end}}</ul></section>{{end}}
+<script type="application/ld+json">{{.Info}}</script>
+{{end}}{{template "end" .}}{{end}}

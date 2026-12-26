@@ -1,0 +1,124 @@
+package storefrontui
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+)
+
+func shop(t *testing.T, change func(c *Config)) (func(path string, status int) string, *int) {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	r, reads := gin.New(), 0
+	shirt := Product{Slug: "red-shirt", Name: `Red "shirt" </script><b>`, Brand: "Sok", Image: "/api/files/A", Cents: 125000, Stock: 3}
+	c := Config{Router: r, URL: "https://example.com/", Title: "Sok Shop", Files: "/api/files", CartAPI: "/api/cart", LoginURL: "/login",
+		Categories: func(context.Context) ([]Category, error) {
+			return []Category{{"clothes", "Clothes", ""}, {"shirts", "Shirts", "clothes"}}, nil
+		},
+		Products: func(_ context.Context, q Query) ([]Product, string, error) {
+			reads++
+			if q.Search == "nothing" {
+				return nil, "", nil
+			}
+			if q.Cursor == "" && !q.Popular {
+				return []Product{shirt}, "7_x", nil
+			}
+			return []Product{{Slug: "hat", Name: "Hat", Cents: 600}}, "", nil
+		},
+		Product: func(_ context.Context, slug string) (*Detail, error) {
+			if slug == "broken" {
+				return nil, errors.New("secret detail")
+			}
+			if slug != "red-shirt" {
+				return nil, nil
+			}
+			return &Detail{Product: shirt, Description: "Soft\ncotton", Images: []string{"/api/files/A"}, Category: "shirts", Variants: []Variant{{ID: "v0", Name: "S", Cents: 100}, {ID: "v1", Name: "M", Cents: 125000, Stock: 3, Used: true}}}, nil
+		}}
+	if change != nil {
+		change(&c)
+	}
+	if err := New(c).Init(); err != nil {
+		t.Fatal(err)
+	}
+	return func(path string, status int) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		if r.ServeHTTP(w, httptest.NewRequest("GET", path, nil)); w.Code != status {
+			t.Fatalf("%s: %d, want %d: %s", path, w.Code, status, w.Body)
+		}
+		if strings.Contains(w.Body.String(), "</script><b>") {
+			t.Error(path, " shows a name as HTML")
+		}
+		return w.Body.String()
+	}, &reads
+}
+
+func has(t *testing.T, body string, parts ...string) {
+	t.Helper()
+	for _, part := range parts {
+		if !strings.Contains(body, part) {
+			t.Errorf("%q is missing in %s", part, body)
+		}
+	}
+}
+
+func TestPages(t *testing.T) {
+	get, reads := shop(t, nil)
+	has(t, get("/", 200), `href="/c/clothes"`, `href="/p/red-shirt"`, `/api/files/A?w=400`, "$1,250.00", `rel="canonical" href="https://example.com/"`, `href="/new?cursor=7_x"`)
+	before := *reads
+	if get("/", 200); *reads != before {
+		t.Error("the first page is not kept")
+	}
+	page := get("/p/red-shirt", 200)
+	has(t, page, `value="v1" data-price="$1,250.00" data-stock="3" checked`, `value="v0" data-price="$1.00" data-stock="0" disabled`, `content="https://example.com/api/files/A?w=800"`, `content="Soft cotton"`, `href="/c/shirts"`)
+	var info struct {
+		Name   string
+		Offers []struct{ Price, ItemCondition string }
+	}
+	if err := json.Unmarshal([]byte(regexp.MustCompile(`(?s)ld\+json">(.*?)</script>`).FindStringSubmatch(page)[1]), &info); err != nil || info.Offers[1].Price != "1250.00" || !strings.Contains(info.Offers[1].ItemCondition, "Used") {
+		t.Error(info, err)
+	}
+	get("/p/none", 404)
+	get("/c/none", 404)
+	if body := get("/p/broken", 500); strings.Contains(body, "secret") {
+		t.Error("shows an internal error")
+	}
+	has(t, get("/c/shirts", 200), `href="/c/clothes">Clothes`, `aria-current="page">Shirts`, `href="?cursor=7_x"`)
+	has(t, get("/search?q=red%26a+b", 200), `href="?cursor=7_x&amp;q=red%26a&#43;b"`, `value="red&amp;a b"`, "noindex")
+	has(t, get("/search?q=nothing", 200), "Nothing found.")
+	get("/search?q=", 303)
+	has(t, get("/suggest?q=red", 200), `"url":"/p/red-shirt"`, "$1,250.00")
+	has(t, get("/sitemap.xml", 200), "<loc>https://example.com/p/red-shirt</loc>", "<loc>https://example.com/p/hat</loc>", "<loc>https://example.com/c/shirts</loc>")
+	has(t, get("/robots.txt", 200), "Sitemap: https://example.com/sitemap.xml")
+	get("/storefront/store.js", 200)
+	get("/storefront/store.css", 200)
+}
+
+func TestLang(t *testing.T) {
+	get, _ := shop(t, func(c *Config) { c.Lang, c.Currency = "km", "KHR" })
+	has(t, get("/p/red-shirt", 200), "ដាក់ចូលកន្ត្រក", "៛125,000")
+	source, _ := web.ReadFile("web/km.json")
+	km := map[string]string{}
+	if err := json.Unmarshal(source, &km); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"parts", "home", "list", "product"} {
+		page, _ := web.ReadFile("web/" + name + ".html")
+		for _, found := range regexp.MustCompile(`\{t "([^"]+)"\}`).FindAllStringSubmatch(string(page), -1) {
+			if km[found[1]] == "" {
+				t.Error("not in km.json: ", found[1])
+			}
+		}
+	}
+	for _, wrong := range []Config{{}, {Router: gin.New()}} {
+		if New(wrong).Init() == nil {
+			t.Error("accepted: ", wrong)
+		}
+	}
+}

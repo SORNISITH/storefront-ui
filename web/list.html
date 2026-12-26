@@ -1,0 +1,8 @@
+{{define "list"}}{{template "top" .}}{{with .Data}}
+{{if .Now.Slug}}<nav class="crumbs"><a href="{{$.Base}}/">{{t "Home"}}</a>{{range .Crumbs}} / <a href="{{$.Base}}/c/{{.Slug}}">{{.Name}}</a>{{end}}</nav>
+{{if .Near}}<nav class="cats" aria-label="{{t "Categories"}}">{{$now := .Now.Slug}}{{range .Near}}<a href="{{$.Base}}/c/{{.Slug}}"{{if eq .Slug $now}} aria-current="page"{{end}}>{{.Name}}</a>{{end}}</nav>{{end}}{{end}}
+<h1>{{$.Title}}</h1>
+{{if .Products}}<ul class="shelf" id="list">{{range .Products}}<li><a href="{{$.Base}}/p/{{.Slug}}">{{template "tile" .}}</a></li>{{end}}</ul>
+{{if .Next}}<p class="center"><a class="btn more" id="more" rel="next" href="{{.Next}}">{{t "Show more"}}</a></p>{{end}}
+{{else}}<p class="empty">{{t "Nothing found."}}</p>{{end}}
+{{end}}{{template "end" .}}{{end}}

@@ -1,0 +1,85 @@
+# storefront-ui: Shop pages made on the server
+
+First page, categories, products and search as complete HTML: fast to open and easy to find in search engines. Your functions give the products, so it works with every shop. English and Khmer.
+
+![First page of a shop](screenshot.png)
+
+## Configuration
+
+```go
+store := storefrontui.New(storefrontui.Config{
+	Router: r, URL: "https://example.com", Title: "Sok Shop",
+	Categories: categories, Products: products, Product: product,
+	CartAPI: "/api/shop/cart", CartURL: "/shop#/cart", LoginURL: "/login",
+})
+err := store.Init()
+```
+
+### Config
+
+| Field | Type | Default |
+| --- | --- | --- |
+| `Router` | `gin.IRouter` | required; `r.Group("/store")` for another place |
+| `Categories` | `func(ctx) ([]Category, error)` | required |
+| `Products` | `func(ctx, q Query) ([]Product, next string, error)` | required |
+| `Product` | `func(ctx, slug string) (*Detail, error)` | required; `nil` = 404, count views here |
+| `URL` | `string` | none; address of the site for search engines |
+| `Title` | `string` | `"Shop"` |
+| `Description` `Image` | `string` | none; for search engines and shared links |
+| `Lang` | `string` | `"en"`, `"km"` |
+| `Texts` | `map[string]string` | none; changes a text |
+| `Currency` | `string` | `"USD"`, prices in cents; `"KHR"` in riel |
+| `CartAPI` | `string` | none = no cart button |
+| `CartURL` `LoginURL` | `string` | none |
+| `Links` | `[]Link{Name, URL}` | none; on top of the page |
+| `Account` | `[]Link{Name, URL}` | none; only for a signed-in person |
+| `Files` | `string` | none; `"/api/files"`: small pictures of `file-api` |
+| `Theme` | `string` | `"auto"`, `"light"`, `"dark"` |
+| `Scale` | `float64` | `1.5` |
+| `CSS` | `string` | none |
+| `Fresh` | `time.Duration` | `time.Minute`, how long the first page is kept |
+| `Logger` | `*slog.Logger` | `slog.Default()` |
+
+## Custom
+
+```go
+products := func(ctx context.Context, q storefrontui.Query) ([]storefrontui.Product, string, error) {
+	// q.Category, q.Search, q.Popular, q.Cursor, q.Limit
+	return []storefrontui.Product{{Slug: "red-shirt", Name: "Red shirt", Image: "/shirt.webp", Cents: 1250, Stock: 3}}, "", nil
+}
+storefrontui.Config{
+	CSS:   ":root{--bar:#1e2a52;--gold:#c9a961}",
+	Texts: map[string]string{"Add to cart": "Buy"}, // all texts: web/km.json
+}
+```
+
+`CartAPI` answers `GET` with `{"quantity": 2}`, or `401` for a guest, and `POST {"variant_id": "...", "quantity": 1}` with the same.
+
+## API
+
+- `storefrontui.New(config Config) *Module`, `(m *Module) Init() error`
+- Types: `Category`, `Product`, `Detail`, `Variant`, `Fact`, `Query`, `Link`
+
+## Endpoints
+
+| Method | Path | Returns |
+| --- | --- | --- |
+| `GET` | `/` | popular, categories with 4 pictures, new products |
+| `GET` | `/c/:slug` `/popular` `/new` | products, `?cursor=` for the next page |
+| `GET` | `/p/:slug` | one product with data for search engines (schema.org) |
+| `GET` | `/search?q=red` | results |
+| `GET` | `/suggest?q=red` | JSON for the search field |
+| `GET` | `/sitemap.xml` `/robots.txt` | for search engines |
+
+## Theme
+
+Colors, font, gap, corners, borders and shadows come from [theme-ui](https://github.com/SORNISITH/theme-ui). Without it: the default look, light or dark.
+
+```go
+themeui.New(themeui.Config{Router: router, Theme: themeui.Nord}).Init() // all UI modules
+storefrontui.Config{CSS: themeui.Dracula.CSS()}                         // only this one
+```
+
+## Limits
+
+- The first page shows 12 categories at most, one file of the sitemap has 50,000 addresses.
