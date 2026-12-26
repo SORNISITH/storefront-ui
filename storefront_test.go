@@ -238,3 +238,23 @@ func TestRandom(t *testing.T) {
 		t.Errorf("200 visits made %d pages, %d different", made, len(pages))
 	}
 }
+
+func TestLanguages(t *testing.T) {
+	texts := map[string]map[string]string{}
+	for _, lang := range []string{"km", "vi", "zh"} {
+		source, err := web.ReadFile("web/" + lang + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var all map[string]string
+		if err := json.Unmarshal(source, &all); err != nil {
+			t.Fatal(err)
+		}
+		texts[lang] = all
+	}
+	for key := range texts["km"] {
+		if texts["vi"][key] == "" || texts["zh"][key] == "" {
+			t.Errorf("%q is not in every language", key)
+		}
+	}
+}

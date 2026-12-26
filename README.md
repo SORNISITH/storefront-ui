@@ -26,7 +26,8 @@ err := store.Init()
 | `URL` | `string` | none; address of the site for search engines |
 | `Title` | `string` | `"Shop"` |
 | `Description` `Image` | `string` | none; for search engines and shared links |
-| `Lang` | `string` | `"en"`, `"km"` |
+| `Lang` | `string` | `"en"`, `"km"`, `"vi"`, `"zh"` |
+| `Languages` `LangAPI` | `[]Language{Code, Name}` `string` | none; a list to choose, `"/api/lang"` of `lang-api`; one module for each language with `lang.Pages` |
 | `Texts` | `map[string]string` | none; changes a text |
 | `Currency` | `string` | `"USD"`, prices in cents; `"KHR"` in riel |
 | `CartAPI` | `string` | none = no cart button |

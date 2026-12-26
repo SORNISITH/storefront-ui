@@ -122,6 +122,9 @@ type Query struct {
 // Link [Public]: one link on top of the page.
 type Link struct{ Name, URL string }
 
+// Language [Public]: one language to choose.
+type Language struct{ Code, Name string }
+
 // Config [Public]: settings and dependencies.
 type Config struct {
 	Router      gin.IRouter                                                   // required
@@ -132,7 +135,9 @@ type Config struct {
 	Title       string                                                        // "Shop" (default)
 	Description string                                                        // text for search engines
 	Image       string                                                        // "/logo.png", shown with a shared link
-	Lang        string                                                        // "en" (default) | "km"
+	Lang        string                                                        // "en" (default) | "km" | "vi" | "zh"
+	Languages   []Language                                                    // {{"en", "English"}, {"km", "ខ្មែរ"}}: a list to choose, needs LangAPI and one module for each language, see lang.Pages of lang-api
+	LangAPI     string                                                        // "/api/lang" of lang-api, gets {"lang": "km"}
 	Texts       map[string]string                                             // {"Add to cart": "Buy"}
 	Currency    string                                                        // "USD" (default), prices in cents; "KHR" in riel
 	CartAPI     string                                                        // "/api/shop/cart", GET {"quantity"} and POST {"variant_id", "quantity"}; "" -> no cart
@@ -224,6 +229,8 @@ func (m *Module) Init() error {
 		return fmt.Errorf("storefront-ui: unknown Theme %q", c.Theme)
 	case !(c.Scale >= 0.5 && c.Scale <= 3):
 		return errors.New("storefront-ui: Scale must be 0.5 to 3")
+	case len(c.Languages) > 0 && c.LangAPI == "":
+		return errors.New("storefront-ui: Languages needs LangAPI")
 	}
 	if err := m.prepare(); err != nil {
 		return err
@@ -287,7 +294,8 @@ func (m *Module) prepare() error {
 }
 
 // signedIn [Private]: shows the links, the cart and the open orders of the last page at once, asks for the orders once a minute.
-const signedIn = `((r,api,rights)=>{const $=id=>r.getElementById(id),menu=r.querySelector('.mine details');
+const signedIn = `((r,api,rights,langs)=>{const $=id=>r.getElementById(id),menu=r.querySelector('.mine details');
+for(const kind of ['change','click'])r.addEventListener(kind,e=>{const at=e.target.closest('[data-lang]'),lang=kind==='change'?at?.value:at?.dataset.lang;if(lang)fetch(langs,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lang})}).then(()=>location.reload())});
 if(menu){if(rights)menu.addEventListener('toggle',()=>fetch(rights,{headers:{Accept:'application/json'}}).then(a=>a.ok?a.json():[]).then(p=>{if(p.length){$('manage').hidden=false;if(p[0].url)$('manage').href=p[0].url}}).catch(()=>{}),{once:true});document.addEventListener('click',e=>{if(!e.composedPath().includes(menu))menu.open=false});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;menu.firstElementChild.focus()}})}
 (globalThis.nzOrders=()=>{try{const all=localStorage.nzCart,g=all===''||all&&all[0]==='g',n=g?all.slice(1):all;for(const e of r.querySelectorAll(g?'#enter':n?'[data-user]':'#none'))e.hidden=false;if(n>0&&$('count')){$('count').textContent=n;$('count').hidden=false}
 if(!$('orders'))return;const show=k=>{$('open').textContent=k;$('orders').hidden=!(k>0)},[k,at]=(localStorage.nzOrders||'0 0').split(' ');show(all?k:0);
@@ -546,7 +554,7 @@ func (m *Module) handlePage(c *gin.Context) {
 			parts = append(parts, part{head, text})
 		}
 	}
-	body, err := m.render("info", view{Title: m.config.Pages[at].Title, Path: "/info/" + m.config.Pages[at].Slug, Data: parts}, all)
+	body, err := m.render("info", view{Title: m.text(m.config.Pages[at].Title), Path: "/info/" + m.config.Pages[at].Slug, Data: parts}, all)
 	m.send(c, http.StatusOK, body, err)
 }
 
