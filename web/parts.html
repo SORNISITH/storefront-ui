@@ -11,7 +11,7 @@
 </head>
 <body>
 <a class="skip" href="#main">{{t "Go to the content"}}</a>
-{{template "bar" .}}<script>{{js}}(document,{{.Config.OrdersAPI}},{{.Config.RightsAPI}},{{.Config.LangAPI}})</script>
+{{template "bar" .}}<script src="{{.Base}}/storefront/bar.js" data-orders="{{.Config.OrdersAPI}}" data-rights="{{.Config.RightsAPI}}" data-langs="{{.Config.LangAPI}}"></script>
 <main id="main" tabindex="-1">{{end}}
 
 {{define "end"}}</main>
@@ -47,7 +47,7 @@
   </div>
 </header>{{end}}
 
-{{define "outside"}}<div class="nz-bar" part="navigation"><template shadowrootmode="open"><style>{{.CSS}}</style>{{template "bar" .}}</template></div><script>{{js}}(document.currentScript.previousElementSibling.shadowRoot,{{.Config.OrdersAPI}},{{.Config.RightsAPI}},{{.Config.LangAPI}})</script>{{end}}
+{{define "outside"}}<div class="nz-bar" part="navigation"><template shadowrootmode="open"><style>{{.CSS}}</style>{{template "bar" .}}</template></div><script src="{{.Base}}/storefront/bar.js" data-orders="{{.Config.OrdersAPI}}" data-rights="{{.Config.RightsAPI}}" data-langs="{{.Config.LangAPI}}"></script>{{end}}
 
 {{define "face"}}{{if .Image}}<img src="{{small .Image 400}}" alt="" width="128" height="128">{{else}}<span class="pic" aria-hidden="true">{{letter .Name}}</span>{{end}}{{end}}
 

@@ -258,7 +258,7 @@ func (m *Module) Init() error {
 	r.GET("/suggest", m.handleSuggest)
 	r.GET("/sitemap.xml", m.handleSitemap)
 	r.GET("/robots.txt", m.handleRobots)
-	for name, kind := range map[string]string{"store.css": "text/css; charset=utf-8", "store.js": "text/javascript; charset=utf-8"} {
+	for name, kind := range map[string]string{"store.css": "text/css; charset=utf-8", "store.js": "text/javascript; charset=utf-8", "bar.js": "text/javascript; charset=utf-8"} {
 		data, err := web.ReadFile("web/" + name)
 		if err != nil {
 			return fmt.Errorf("storefront-ui: %w", err)
@@ -287,7 +287,7 @@ func (m *Module) prepare() error {
 	}
 	maps.Copy(m.texts, c.Texts)
 	var err error
-	m.pages, err = template.New("").Funcs(template.FuncMap{"t": m.text, "money": m.money, "preorder": m.preOrder, "like": func() bool { return m.config.LikeAPI != "" }, "js": func() template.JS { return signedIn }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
+	m.pages, err = template.New("").Funcs(template.FuncMap{"t": m.text, "money": m.money, "preorder": m.preOrder, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
 	if err != nil {
 		return fmt.Errorf("storefront-ui: %w", err)
 	}
@@ -296,14 +296,6 @@ func (m *Module) prepare() error {
 	}
 	return nil
 }
-
-// signedIn [Private]: shows the links, the cart and the open orders of the last page at once, asks for the orders once a minute.
-const signedIn = `((r,api,rights,langs)=>{const $=id=>r.getElementById(id),menu=r.querySelector('.mine [data-user]'),lists=[...r.querySelectorAll('.mine details')];
-r.addEventListener('click',e=>{const lang=e.target.closest('[data-lang]')?.dataset.lang;if(lang)fetch(langs,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lang})}).then(()=>location.reload())});
-if(menu&&rights)menu.addEventListener('toggle',()=>fetch(rights,{headers:{Accept:'application/json'}}).then(a=>a.ok?a.json():[]).then(p=>{if(p.length){$('manage').hidden=false;if(p[0].url)$('manage').href=p[0].url}}).catch(()=>{}),{once:true});for(const list of lists){document.addEventListener('click',e=>{if(!e.composedPath().includes(list))list.open=false});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&list.open){list.open=false;list.firstElementChild.focus()}})}
-(globalThis.nzOrders=()=>{try{const all=localStorage.nzCart,g=all===''||all&&all[0]==='g',n=g?all.slice(1):all;for(const e of r.querySelectorAll(g?'#enter':n?'[data-user]':'#none'))e.hidden=false;if(n>0&&$('count')){$('count').textContent=n;$('count').hidden=false}
-if(!$('orders'))return;const show=k=>{$('open').textContent=k;$('orders').hidden=!(k>0)},[k,at]=(localStorage.nzOrders||'0 0').split(' ');show(all?k:0);
-if(all&&Date.now()-at>6e4)fetch(api+'?limit=50',{headers:{Accept:'application/json'}}).then(a=>a.ok?a.json():{items:[]}).then(({items})=>{const k=items.filter(o=>!['delivered','returned','cancelled'].includes(o.status)).length;localStorage.nzOrders=k+' '+Date.now();show(k)}).catch(()=>{})}catch{}})()})`
 
 var rems = regexp.MustCompile(`@(?:media|container)[^{]*|-?\d*\.?\d+rem`)
 

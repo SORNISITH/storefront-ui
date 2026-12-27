@@ -71,7 +71,7 @@ storefrontui.Config{
 ## API
 
 - `storefrontui.New(config Config) *Module`, `(m *Module) Init() error`
-- `storefrontui.Header(config Config) (template.HTML, error)`: the bar with logo, search and links for other modules, `auctionui.Config{Header: bar}`
+- `storefrontui.Header(config Config) (template.HTML, error)`: the bar with logo, search and links for other modules, `auctionui.Config{Header: bar}`; its script comes from the shop in the same app
 - Types: `Category`, `Product`, `Detail`, `Variant`, `Fact`, `Query`, `Link`, `Shop`, `Page`
 
 ## Endpoints
@@ -87,6 +87,7 @@ storefrontui.Config{
 | `GET` | `/search?q=red` | results |
 | `GET` | `/suggest?q=red` | JSON for the search field |
 | `GET` | `/sitemap.xml` `/robots.txt` | for search engines |
+| `GET` | `/storefront/store.css` `/storefront/store.js` `/storefront/bar.js` | style and scripts |
 
 ## Theme
 
