@@ -1,5 +1,7 @@
 # storefront-ui: Shop pages made on the server
 
+**[Example](https://sornisith.github.io/example/storefront-ui)**
+
 First page, categories, products and search as complete HTML: fast to open and easy to find in search engines. Your functions give the products, so it works with every shop. English and Khmer.
 
 ![First page of a shop](screenshot.png)
