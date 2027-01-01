@@ -160,6 +160,7 @@ type Config struct {
 	OrdersAPI   string                                                        // "/api/shop/orders" of order-api: shows a link with the number of open orders
 	OrdersURL   string                                                        // "/shop#/orders"
 	RightsAPI   string                                                        // "/api/rights": JSON list of manage pages; not empty -> "Manage" in the account menu, opens the "url" of the first or ManageURL
+	BellURL     string                                                        // "/api/notify/bell.js" of notify-api: the bell with the news of a signed-in person
 	ManageURL   string                                                        // "/shop#/admin"
 	LogoutURL   string                                                        // "/api/logout", in the account menu
 	LoginURL    string                                                        // "/login"
