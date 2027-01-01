@@ -43,6 +43,7 @@ err := store.Init()
 | `States` | `[]string` | none; conditions for the filter |
 | `Pages` | `[]Page{Slug, Title, Text}` | none; terms, privacy, contact; a line with `## ` is a title |
 | `CartURL` `LoginURL` `LogoutURL` | `string` | none |
+| `EditURL` | `func(c *gin.Context, id string) string` | none; `"/profile"` when the visitor is the person of `/u/:id`: button "Edit profile" |
 | `BellURL` | `string` | none; `"/api/notify/bell.js"`: the bell of `notify-api` |
 | `RightsAPI` `ManageURL` | `string` | none; `"/api/rights"`, `"/shop#/admin"`: "Manage" in the account menu when the list is not empty |
 | `OrdersAPI` `OrdersURL` | `string` | none; `"/api/shop/orders"`, `"/shop#/orders"`: link with the number of open orders, hidden without one |

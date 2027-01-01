@@ -11,7 +11,7 @@
 </head>
 <body>
 <a class="skip" href="#main">{{t "Go to the content"}}</a>
-{{template "bar" .}}<script src="{{.Base}}/storefront/bar.js" data-orders="{{.Config.OrdersAPI}}" data-rights="{{.Config.RightsAPI}}" data-langs="{{.Config.LangAPI}}"></script>
+{{template "bar" .}}<script src="{{.Base}}/storefront/bar.js?v={{barVersion}}" data-orders="{{.Config.OrdersAPI}}" data-rights="{{.Config.RightsAPI}}" data-langs="{{.Config.LangAPI}}"></script>
 <main id="main" tabindex="-1">{{end}}
 
 {{define "end"}}</main>
@@ -40,20 +40,20 @@
   <nav part="nav-links">{{range .Config.Links}}<a href="{{.URL}}">{{t .Name}}</a>{{end}}</nav>
   <div part="navigation-group" class="mine">
     {{if .Config.OrdersAPI}}<a href="{{.Config.OrdersURL}}" part="nav-orders" id="orders" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg><span>{{t "Orders"}}</span> <b id="open"></b></a>{{end}}
-    {{if .Config.LoginURL}}<a href="{{.Config.LoginURL}}" part="nav-sign-in" id="enter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c0-7 16-7 16 0"/></svg><span>{{t "Sign in"}}</span></a>{{end}}
-    {{if or .Config.Account .Config.LogoutURL}}<details part="nav-account" data-user hidden><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c0-7 16-7 16 0"/></svg><span>{{t "Account"}}</span></summary><div class="menu">{{range .Config.Account}}<a href="{{.URL}}">{{t .Name}}</a>{{end}}{{if .Config.RightsAPI}}<a href="{{.Config.ManageURL}}" id="manage" hidden>{{t "Manage"}}</a>{{end}}{{if .Config.LogoutURL}}<form method="post" action="{{.Config.LogoutURL}}"><button>{{t "Sign out"}}</button></form>{{end}}</div></details>{{end}}
+    <span class="me">{{if .Config.LoginURL}}<a href="{{.Config.LoginURL}}" part="nav-sign-in" id="enter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c0-7 16-7 16 0"/></svg><span>{{t "Sign in"}}</span></a>{{end}}
+    {{if or .Config.Account .Config.LogoutURL}}<details part="nav-account" data-user hidden><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c0-7 16-7 16 0"/></svg><span>{{t "Account"}}</span></summary><div class="menu">{{range .Config.Account}}<a href="{{.URL}}">{{t .Name}}</a>{{end}}{{if .Config.RightsAPI}}<a href="{{.Config.ManageURL}}" id="manage" hidden>{{t "Manage"}}</a>{{end}}{{if .Config.LogoutURL}}<form method="post" action="{{.Config.LogoutURL}}"><button>{{t "Sign out"}}</button></form>{{end}}</div></details>{{end}}</span>
     {{if .Config.CartURL}}<a part="nav-cart" class="cart" href="{{.Config.CartURL}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l2.500 11h11L21 7H6"/><circle cx="9" cy="19.500" r="1.500"/><circle cx="17" cy="19.500" r="1.500"/></svg><span>{{t "Cart"}}</span> <b id="count" hidden></b></a>{{end}}
     {{if .Config.Languages}}{{$lang := .Config.Lang}}<details part="nav-language" class="lang"><summary aria-label="{{t "Language"}}">{{range .Config.Languages}}{{if eq .Code $lang}}{{if .Flag}}{{with .Flag}}<img class="flag" src="{{.}}" alt="" width="24" height="16">{{end}}{{else}}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/></svg>{{end}}{{end}}{{end}}<span>{{$lang}}</span></summary><div class="menu">{{range .Config.Languages}}<button type="button" data-lang="{{.Code}}" lang="{{.Code}}"{{if eq .Code $lang}} aria-current="true"{{end}}>{{with .Flag}}<img class="flag" src="{{.}}" alt="" width="24" height="16">{{end}}{{.Name}}</button>{{end}}</div></details>{{end}}
-    {{if .Config.BellURL}}<script type="module" src="{{.Config.BellURL}}"></script><nz-bell part="nav-news" lang="{{.Config.Lang}}" hidden></nz-bell>{{end}}
+    {{if .Config.BellURL}}<script type="module" src="{{.Config.BellURL}}"></script><span part="nav-news" class="news" data-user hidden><nz-bell lang="{{.Config.Lang}}" hidden></nz-bell></span>{{end}}
   </div>
 </header>{{end}}
 
-{{define "outside"}}<div class="nz-bar" part="navigation"><template shadowrootmode="open"><style>{{.CSS}}</style>{{template "bar" .}}</template></div><script src="{{.Base}}/storefront/bar.js" data-orders="{{.Config.OrdersAPI}}" data-rights="{{.Config.RightsAPI}}" data-langs="{{.Config.LangAPI}}"></script>{{end}}
+{{define "outside"}}<style>.nz-bar:not(:has(~:not(script))){visibility:hidden}</style><div class="nz-bar" part="navigation"><template shadowrootmode="open"><style>{{.CSS}}</style>{{template "bar" .}}</template></div><script src="{{.Base}}/storefront/bar.js?v={{barVersion}}" data-orders="{{.Config.OrdersAPI}}" data-rights="{{.Config.RightsAPI}}" data-langs="{{.Config.LangAPI}}"></script>{{end}}
 
 {{define "face"}}{{if .Image}}<img src="{{small .Image 400}}" alt="" width="128" height="128">{{else}}<span class="pic" aria-hidden="true">{{letter .Name}}</span>{{end}}{{end}}
 
 {{define "hero"}}<section part="shop" class="hero"><div class="cover">{{if .Cover}}<img src="{{small .Cover 1600}}" alt="" fetchpriority="high">{{end}}</div>
-<div class="who"><div class="face">{{template "face" .}}</div><div><h1>{{.Name}}{{if .Verified}} {{template "ok" .}}{{end}}</h1><p class="muted">{{with .Province}}{{t .}}{{end}}{{if .Phone}}{{if .Province}}, {{end}}<a href="tel:{{.Phone}}">{{.Phone}}</a>{{end}}</p></div>{{if like}}<button type="button" id="like" data-id="{{.ID}}" aria-pressed="false"><span>♡</span> <b>{{.Likes}}</b> {{t "Likes"}}</button>{{end}}</div>
+<div class="who"><div class="face">{{template "face" .}}</div><div><h1>{{.Name}}{{if .Verified}} {{template "ok" .}}{{end}}</h1><p class="muted">{{with .Province}}{{t .}}{{end}}{{if .Phone}}{{if .Province}}, {{end}}<a href="tel:{{.Phone}}">{{.Phone}}</a>{{end}}</p></div>{{if .EditURL}}<a part="edit" class="btn" href="{{.EditURL}}">{{t "Edit profile"}}</a>{{end}}{{if like}}<button type="button" id="like" data-id="{{.ID}}" aria-pressed="false"><span>♡</span> <b>{{.Likes}}</b> {{t "Likes"}}</button>{{end}}</div>
 <dl class="numbers"><div><dt>{{t "Rating"}}</dt><dd>{{if .Reviews}}<a href="#reviews">★ {{stars .Stars}}</a> <small>({{.Reviews}})</small>{{else}}–{{end}}</dd></div>{{range .Numbers}}<div><dt>{{t .Name}}</dt><dd>{{.Text}}</dd></div>{{end}}{{if not .Since.IsZero}}<div><dt>{{t "Here since"}}</dt><dd>{{.Since.Year}}</dd></div>{{end}}</dl>
 {{if .About}}<p class="text about">{{.About}}</p>{{end}}</section>{{end}}
 

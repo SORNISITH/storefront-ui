@@ -10,6 +10,7 @@ package storefrontui
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"embed"
 	"encoding/json"
 	"encoding/xml"
@@ -98,6 +99,7 @@ type Shop struct {
 	Likes    int64
 	Numbers  []Fact    // {{"Orders", "12"}}
 	Since    time.Time // the first day here
+	EditURL  string    // from Config.EditURL
 }
 
 // Page [Public]: a text of your shop, "## " starts a title: {"terms", "Terms", "## Payment\nYou pay to the seller."}.
@@ -150,6 +152,7 @@ type Config struct {
 	Reviews     string                                                        // "/comments/comments.js", script of comment-ui; "" -> no reviews
 	Shop        func(ctx context.Context, key string) (*Shop, error)          // by slug or Detail.Seller, nil = 404; nil -> no pages for sellers
 	Person      func(ctx context.Context, key string) (*Shop, error)          // a buyer for /u/:key, nil = 404; nil -> no pages for people
+	EditURL     func(c *gin.Context, id string) string                        // "/profile" when this visitor is the person: button "Edit profile"; "" -> no button
 	OnView      func(c *gin.Context, id string)                               // somebody opened the page of a shop or a person
 	LikeAPI     string                                                        // "/api/members/likes", member-api: GET PUT DELETE {LikeAPI}/{Shop.ID}; "" -> no likes
 	States      []string                                                      // []string{"new", "used"}, for the filter
@@ -268,6 +271,9 @@ func (m *Module) Init() error {
 		}
 		r.GET("/storefront/"+name, func(g *gin.Context) {
 			g.Header("Cache-Control", "no-cache")
+			if name == "bar.js" && g.Query("v") == barVersion {
+				g.Header("Cache-Control", "public, max-age=31536000, immutable")
+			}
 			g.Header("X-Content-Type-Options", "nosniff")
 			g.Data(http.StatusOK, kind, data)
 		})
@@ -290,7 +296,7 @@ func (m *Module) prepare() error {
 	}
 	maps.Copy(m.texts, c.Texts)
 	var err error
-	m.pages, err = template.New("").Funcs(template.FuncMap{"t": m.text, "money": m.money, "preorder": m.preOrder, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
+	m.pages, err = template.New("").Funcs(template.FuncMap{"barVersion": func() string { return barVersion }, "t": m.text, "money": m.money, "preorder": m.preOrder, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
 	if err != nil {
 		return fmt.Errorf("storefront-ui: %w", err)
 	}
@@ -299,6 +305,12 @@ func (m *Module) prepare() error {
 	}
 	return nil
 }
+
+//go:embed web/bar.js
+var bar []byte
+
+// barVersion [Private]: in the address of bar.js, so browsers keep the file and the bar is complete at once.
+var barVersion = fmt.Sprintf("%x", sha256.Sum256(bar))[:12]
 
 var rems = regexp.MustCompile(`@(?:media|container)[^{]*|-?\d*\.?\d+rem`)
 
@@ -660,6 +672,9 @@ func (m *Module) handlePerson(c *gin.Context) {
 	}
 	if m.config.OnView != nil {
 		m.config.OnView(c, person.ID)
+	}
+	if m.config.EditURL != nil {
+		person.EditURL = m.config.EditURL(c, person.ID)
 	}
 	// People do not want to be found by their name.
 	body, err := m.render("person", view{Title: person.Name, Path: "/u/" + url.PathEscape(c.Param("slug")), Hide: true, Data: person}, all)
