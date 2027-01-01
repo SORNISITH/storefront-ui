@@ -86,6 +86,7 @@ func TestPages(t *testing.T) {
 	if err := json.Unmarshal([]byte(regexp.MustCompile(`(?s)ld\+json">(.*?)</script>`).FindStringSubmatch(page)[1]), &info); err != nil || info.Offers[1].Price != "1250.00" || !strings.Contains(info.Offers[1].ItemCondition, "Used") {
 		t.Error(info, err)
 	}
+	has(t, page, `data-link="https://example.com/p/red-shirt"`, `content="product"`, `"product:price:amount" content="1250.00"`, `"BreadcrumbList"`, "/storefront/store.js?v="+storeVersion)
 	get("/p/none", 404)
 	get("/c/none", 404)
 	if body := get("/p/broken", 500); strings.Contains(body, "secret") {
@@ -100,6 +101,9 @@ func TestPages(t *testing.T) {
 	has(t, get("/robots.txt", 200), "Sitemap: https://example.com/sitemap.xml")
 	get("/storefront/store.js", 200)
 	get("/storefront/store.css", 200)
+	if rules := get("/storefront/links.json", 200); !json.Valid([]byte(rules)) || strings.Contains(rules, "{base}") {
+		t.Error(rules)
+	}
 }
 
 func TestLang(t *testing.T) {
@@ -227,9 +231,10 @@ func TestRandom(t *testing.T) {
 		t.Fatal(err)
 	}
 	pages := map[string]bool{}
-	for range 200 {
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	for n := range 200 {
+		w, visit := httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil)
+		visit.Header.Set("User-Agent", strconv.Itoa(n))
+		r.ServeHTTP(w, visit)
 		if w.Code != 200 || !strings.Contains(w.Body.String(), "Discover") {
 			t.Fatal(w.Code, w.Body)
 		}
@@ -284,4 +289,48 @@ func TestBigSitemap(t *testing.T) {
 	}
 	get("/sitemap.xml?part=3", 404)
 	get("/sitemap.xml?part=x", 404)
+}
+
+func TestShopSearch(t *testing.T) {
+	var asked []string
+	get, _ := shop(t, func(c *Config) {
+		c.Shop = func(context.Context, string) (*Shop, error) {
+			return &Shop{ID: "a", Slug: "ann", Name: "Ann Shop", Province: "Kampot"}, nil
+		}
+		c.Shops = func(_ context.Context, text string) ([]Shop, error) {
+			asked = append(asked, text)
+			return []Shop{{ID: "a", Slug: "ann", Name: "Ann <b>", Province: "Kampot"}}, nil
+		}
+		product := c.Product
+		c.Product = func(ctx context.Context, slug string) (*Detail, error) {
+			p, err := product(ctx, slug)
+			if p != nil {
+				p.Description, p.Seller = "", "a"
+			}
+			return p, err
+		}
+	})
+	has(t, get("/search?q=nothing", 200), `href="/s/ann"`, "Ann &lt;b&gt;", "No products with this name.")
+	has(t, get("/suggest?q=red", 200), `"url":"/s/ann"`, `"url":"/p/red-shirt"`)
+	get("/search?q=red&cursor=x", 200) // shops only on the first page
+	get("/search?q=red&stock=1", 200)
+	if len(asked) != 2 {
+		t.Error(asked)
+	}
+	has(t, get("/p/red-shirt", 200), "$1,250.00, Sok, Ann Shop, Kampot", `"seller":{"@type":"Organization"`)
+}
+
+func TestApp(t *testing.T) {
+	get, _ := shop(t, nil)
+	get("/sw.js", 404)
+	get, _ = shop(t, func(c *Config) { c.App = true })
+	has(t, get("/", 200), `rel="manifest" href="/app.webmanifest"`, `data-app="/"`)
+	if about := get("/app.webmanifest", 200); !json.Valid([]byte(about)) || !strings.Contains(about, `"display":"standalone"`) {
+		t.Error(about)
+	}
+	if worker := get("/sw.js", 200); strings.Contains(worker, "{base}") || strings.Contains(worker, "{version}") {
+		t.Error("the worker has no address or version")
+	}
+	get("/storefront/icon-512.png", 200)
+	has(t, get("/offline", 200), "No internet.", "noindex")
 }

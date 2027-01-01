@@ -151,6 +151,7 @@ type Config struct {
 	WishAPI     string                                                        // "/api/shop/wishes", PUT and DELETE {WishAPI}/{Detail.ID}; "" -> no "Save" button
 	Reviews     string                                                        // "/comments/comments.js", script of comment-ui; "" -> no reviews
 	Shop        func(ctx context.Context, key string) (*Shop, error)          // by slug or Detail.Seller, nil = 404; nil -> no pages for sellers
+	Shops       func(ctx context.Context, text string) ([]Shop, error)        // sellers with this text in the name, 8 at most, for the search; nil -> only products
 	Person      func(ctx context.Context, key string) (*Shop, error)          // a buyer for /u/:key, nil = 404; nil -> no pages for people
 	EditURL     func(c *gin.Context, id string) string                        // "/profile" when this visitor is the person: button "Edit profile"; "" -> no button
 	OnView      func(c *gin.Context, id string)                               // somebody opened the page of a shop or a person
@@ -168,6 +169,9 @@ type Config struct {
 	LogoutURL   string                                                        // "/api/logout", in the account menu
 	LoginURL    string                                                        // "/login"
 	Files       string                                                        // "/api/files", small pictures of file-api
+	App         bool                                                          // true -> people can install the shop on the phone, seen pages open without internet; needs https
+	Icon        string                                                        // "/logo-512.png", square PNG of 512 pixels for the app; "" -> a shopping bag
+	Color       string                                                        // "#1f2d3d" (default), color around the app
 	Theme       string                                                        // "auto" (default) | "light" | "dark"
 	Scale       float64                                                       // 1.5 (default), like ecommerce-ui
 	CSS         string                                                        // ":root{--primary:#a30}"
@@ -182,7 +186,7 @@ type Module struct {
 	pages  *template.Template
 	texts  map[string]string
 	base   string
-	homes  [5]kept[[]byte] // with Config.Random each visit gets one of them, else the first
+	homes  [5]kept[[]byte] // with Config.Random each visitor gets one of them, else the first
 	site   kept[[][]byte]  // files of the sitemap, the index is the first one when there are more
 }
 
@@ -211,7 +215,7 @@ func (k *kept[T]) get(fresh time.Duration, build func() (T, error)) (T, error) {
 
 // New [Public]: creates the module.
 func New(config Config) *Module {
-	for value, fallback := range map[*string]string{&config.Title: "Shop", &config.Lang: "en", &config.Currency: "USD", &config.Theme: "auto"} {
+	for value, fallback := range map[*string]string{&config.Title: "Shop", &config.Lang: "en", &config.Currency: "USD", &config.Theme: "auto", &config.Color: "#1f2d3d"} {
 		if *value == "" {
 			*value = fallback
 		}
@@ -261,17 +265,25 @@ func (m *Module) Init() error {
 	if len(c.Pages) > 0 {
 		r.GET("/info/:slug", m.handlePage)
 	}
+	if c.App {
+		if err := m.mountApp(); err != nil {
+			return err
+		}
+	}
 	r.GET("/suggest", m.handleSuggest)
 	r.GET("/sitemap.xml", m.handleSitemap)
 	r.GET("/robots.txt", m.handleRobots)
-	for name, kind := range map[string]string{"store.css": "text/css; charset=utf-8", "store.js": "text/javascript; charset=utf-8", "bar.js": "text/javascript; charset=utf-8"} {
+	for name, kind := range map[string]string{"store.css": "text/css; charset=utf-8", "store.js": "text/javascript; charset=utf-8", "bar.js": "text/javascript; charset=utf-8", "links.json": "application/speculationrules+json"} {
 		data, err := web.ReadFile("web/" + name)
 		if err != nil {
 			return fmt.Errorf("storefront-ui: %w", err)
 		}
+		if name == "links.json" {
+			data = bytes.ReplaceAll(data, []byte("{base}"), []byte(m.base))
+		}
 		r.GET("/storefront/"+name, func(g *gin.Context) {
 			g.Header("Cache-Control", "no-cache")
-			if name == "bar.js" && g.Query("v") == barVersion {
+			if v := g.Query("v"); name == "bar.js" && v == barVersion || name == "store.js" && v == storeVersion {
 				g.Header("Cache-Control", "public, max-age=31536000, immutable")
 			}
 			g.Header("X-Content-Type-Options", "nosniff")
@@ -296,7 +308,7 @@ func (m *Module) prepare() error {
 	}
 	maps.Copy(m.texts, c.Texts)
 	var err error
-	m.pages, err = template.New("").Funcs(template.FuncMap{"barVersion": func() string { return barVersion }, "t": m.text, "money": m.money, "preorder": m.preOrder, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
+	m.pages, err = template.New("").Funcs(template.FuncMap{"barVersion": func() string { return barVersion }, "storeVersion": func() string { return storeVersion }, "t": m.text, "money": m.money, "preorder": m.preOrder, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
 	if err != nil {
 		return fmt.Errorf("storefront-ui: %w", err)
 	}
@@ -309,8 +321,20 @@ func (m *Module) prepare() error {
 //go:embed web/bar.js
 var bar []byte
 
+//go:embed web/store.js
+var store []byte
+
 // barVersion [Private]: in the address of bar.js, so browsers keep the file and the bar is complete at once.
 var barVersion = fmt.Sprintf("%x", sha256.Sum256(bar))[:12]
+
+// storeVersion [Private]: the same for store.js.
+var storeVersion = fmt.Sprintf("%x", sha256.Sum256(store))[:12]
+
+// Preload [Public]: middleware for other pages with Header: the browser loads a page when the mouse is over its link.
+func Preload(base string) gin.HandlerFunc {
+	rules := `"` + base + `/storefront/links.json"`
+	return func(c *gin.Context) { c.Header("Speculation-Rules", rules) }
+}
 
 var rems = regexp.MustCompile(`@(?:media|container)[^{]*|-?\d*\.?\d+rem`)
 
@@ -333,6 +357,58 @@ func Header(config Config) (template.HTML, error) {
 	var body bytes.Buffer
 	err := m.pages.ExecuteTemplate(&body, "outside", view{Config: m.config, Base: m.base, CSS: template.CSS(style)})
 	return template.HTML(body.String()), err
+}
+
+// mountApp [Private]: mounts what a browser needs to install the shop.
+func (m *Module) mountApp() error {
+	r, c := m.config.Router, m.config
+	worker, err := web.ReadFile("web/sw.js")
+	if err != nil {
+		return fmt.Errorf("storefront-ui: %w", err)
+	}
+	version := fmt.Sprintf("%x", sha256.Sum256([]byte(string(worker)+barVersion+storeVersion+sheet+c.CSS)))[:12]
+	worker = []byte(strings.NewReplacer("{base}", m.base, "{version}", version).Replace(string(worker)))
+	r.GET("/sw.js", func(g *gin.Context) {
+		g.Header("Cache-Control", "no-cache")
+		g.Data(http.StatusOK, "text/javascript; charset=utf-8", worker)
+	})
+	icons := []gin.H{}
+	for _, size := range []string{"192", "512"} {
+		file, err := web.ReadFile("web/icon-" + size + ".png")
+		if err != nil {
+			return fmt.Errorf("storefront-ui: %w", err)
+		}
+		r.GET("/storefront/icon-"+size+".png", func(g *gin.Context) {
+			g.Header("Cache-Control", "public, max-age=86400")
+			g.Data(http.StatusOK, "image/png", file)
+		})
+		icons = append(icons, gin.H{"src": m.base + "/storefront/icon-" + size + ".png", "sizes": size + "x" + size, "type": "image/png", "purpose": "any"},
+			gin.H{"src": m.base + "/storefront/icon-" + size + ".png", "sizes": size + "x" + size, "type": "image/png", "purpose": "maskable"})
+	}
+	if c.Icon != "" {
+		icons = []gin.H{{"src": c.Icon, "sizes": "512x512", "type": "image/png"}}
+	}
+	about, err := json.Marshal(gin.H{"id": m.base + "/", "name": c.Title, "short_name": c.Title, "description": c.Description, "start_url": m.base + "/", "scope": m.base + "/", "display": "standalone", "lang": c.Lang, "theme_color": c.Color, "background_color": c.Color, "icons": icons})
+	if err != nil {
+		return fmt.Errorf("storefront-ui: %w", err)
+	}
+	r.GET("/app.webmanifest", func(g *gin.Context) {
+		g.Header("Cache-Control", "no-cache")
+		g.Data(http.StatusOK, "application/manifest+json", about)
+	})
+	r.GET("/offline", m.handleOffline)
+	return nil
+}
+
+// handleOffline [Route]: GET /offline
+func (m *Module) handleOffline(c *gin.Context) {
+	all, err := m.config.Categories(c.Request.Context())
+	if err != nil {
+		m.send(c, 0, nil, err)
+		return
+	}
+	body, err := m.render("missing", view{Title: m.text("No internet. Pages you have seen still open."), Hide: true}, all)
+	m.send(c, http.StatusOK, body, err)
 }
 
 // text [Private]: returns a text in the language of the shop.
@@ -397,7 +473,9 @@ type view struct {
 	Description string
 	Path        string // address without the site, for search engines
 	Image       string
-	Hide        bool // not for search engines
+	Hide        bool           // not for search engines
+	Price       string         // "12.50" of a product, for shared links
+	Crumbs      map[string]any // the way to a product, schema.org
 	Settings    map[string]any
 	Search      string
 	Top         []Category
@@ -418,7 +496,7 @@ func (m *Module) render(name string, v view, all []Category) ([]byte, error) {
 	v.Image = m.full(v.Image)
 	v.Top = children(all, "")
 	v.Settings = map[string]any{"base": m.base, "cart": c.CartAPI, "ask": c.PreOrderAPI, "wish": c.WishAPI, "like": c.LikeAPI, "login": c.LoginURL, "texts": map[string]string{
-		"added": m.text("Added to the cart"), "asked": m.text("Thank you. We contact you with the price."), "error": m.text("Something went wrong, try again"), "left": m.text("Only {n} left"), "stock": m.text("In stock"), "sold": m.text("Sold out"), "save": m.text("Save"), "saved": m.text("Saved")}}
+		"added": m.text("Added to the cart"), "asked": m.text("Thank you. We contact you with the price."), "copied": m.text("Link copied"), "error": m.text("Something went wrong, try again"), "left": m.text("Only {n} left"), "stock": m.text("In stock"), "sold": m.text("Sold out"), "save": m.text("Save"), "saved": m.text("Saved")}}
 	var body bytes.Buffer
 	err := m.pages.ExecuteTemplate(&body, name, v)
 	return body.Bytes(), err
@@ -444,6 +522,7 @@ func (m *Module) send(c *gin.Context, status int, body []byte, err error) {
 		return
 	}
 	c.Header("Cache-Control", "no-cache")
+	c.Header("Speculation-Rules", `"`+m.base+`/storefront/links.json"`)
 	c.Data(status, "text/html; charset=utf-8", body)
 }
 
@@ -463,7 +542,8 @@ type row struct {
 func (m *Module) handleHome(c *gin.Context) {
 	home := &m.homes[0]
 	if m.config.Random {
-		home = &m.homes[rand.IntN(len(m.homes))]
+		sum := sha256.Sum256([]byte(c.ClientIP() + c.Request.UserAgent())) // the same products when somebody loads the page again
+		home = &m.homes[int(sum[0])%len(m.homes)]
 	}
 	body, err := home.get(m.config.Fresh, func() ([]byte, error) {
 		// The page is for everyone: it is finished also when this visitor leaves.
@@ -587,6 +667,7 @@ func (m *Module) handleList(c *gin.Context) {
 		Products []Product
 		Next     string
 		Shop     *Shop
+		Shops    []Shop // found by name
 		Filter   url.Values
 		Sorted   bool // the page has its own order
 	}
@@ -599,6 +680,12 @@ func (m *Module) handleList(c *gin.Context) {
 			return
 		}
 		v.Title, v.Search, v.Hide = strings.ReplaceAll(m.text(`Results for "{q}"`), "{q}", q.Search), q.Search, true
+		if m.config.Shops != nil && q.Cursor == "" && len(keep) == 0 {
+			if data.Shops, err = m.config.Shops(ctx, q.Search); err != nil {
+				m.send(c, 0, nil, err)
+				return
+			}
+		}
 	case "/popular":
 		v.Title, q.Popular, data.Sorted = m.text("Popular"), q.Sort == "", true
 	case "/new":
@@ -741,7 +828,33 @@ func (m *Module) handleProduct(c *gin.Context) {
 	if image != "" {
 		image = m.small(image, 800)
 	}
-	body, err := m.render("product", view{Title: p.Name, Description: short(p.Description), Path: path, Image: image, Data: data}, all)
+	about, price := short(p.Description), ""
+	if !m.preOrder(p.Cents) {
+		price = m.price(p.Cents)
+	}
+	if about == "" { // every product has its own text for search engines
+		parts := []string{p.Name}
+		if price != "" {
+			parts = append(parts, m.money(p.Cents))
+		}
+		if p.Brand != "" {
+			parts = append(parts, p.Brand)
+		}
+		if data.Shop != nil {
+			parts = append(parts, data.Shop.Name)
+			if data.Shop.Province != "" {
+				parts = append(parts, m.text(data.Shop.Province))
+			}
+		}
+		about = short(strings.Join(parts, ", "))
+		data.Info["description"] = about
+	}
+	if data.Shop != nil {
+		for _, offer := range data.Info["offers"].([]map[string]any) {
+			offer["seller"] = map[string]any{"@type": "Organization", "name": data.Shop.Name, "url": m.full(m.base + "/s/" + url.PathEscape(data.Shop.Slug))}
+		}
+	}
+	body, err := m.render("product", view{Title: p.Name, Description: about, Path: path, Image: image, Price: price, Crumbs: m.crumbs(data.Kind, p.Name, path), Data: data}, all)
 	m.send(c, http.StatusOK, body, err)
 }
 
@@ -754,6 +867,28 @@ func short(text string) string {
 	return string(letters)
 }
 
+// price [Private]: "12.50" for search engines.
+func (m *Module) price(cents int64) string {
+	if m.whole() {
+		return strconv.FormatInt(cents, 10)
+	}
+	return fmt.Sprintf("%d.%02d", cents/100, cents%100)
+}
+
+// crumbs [Private]: describes the way to a product for search engines, schema.org.
+func (m *Module) crumbs(kind Category, name, path string) map[string]any {
+	list := []map[string]any{}
+	add := func(name, path string) {
+		list = append(list, map[string]any{"@type": "ListItem", "position": len(list) + 1, "name": name, "item": m.full(m.base + path)})
+	}
+	add(m.text("Home"), "/")
+	if kind.Slug != "" {
+		add(kind.Name, "/c/"+url.PathEscape(kind.Slug))
+	}
+	add(name, path)
+	return map[string]any{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": list}
+}
+
 // info [Private]: describes a product for search engines, schema.org.
 func (m *Module) info(p *Detail, path string) map[string]any {
 	offers := []map[string]any{}
@@ -761,19 +896,16 @@ func (m *Module) info(p *Detail, path string) map[string]any {
 		if m.preOrder(v.Cents) {
 			continue
 		}
-		price, stock, state := fmt.Sprintf("%d.%02d", v.Cents/100, v.Cents%100), "https://schema.org/OutOfStock", "https://schema.org/NewCondition"
-		if m.whole() {
-			price = fmt.Sprint(v.Cents)
-		}
+		stock, state := "https://schema.org/OutOfStock", "https://schema.org/NewCondition"
 		if v.Stock > 0 {
 			stock = "https://schema.org/InStock"
 		}
 		if v.Used {
 			state = "https://schema.org/UsedCondition"
 		}
-		offers = append(offers, map[string]any{"@type": "Offer", "price": price, "priceCurrency": m.config.Currency, "availability": stock, "itemCondition": state, "url": m.full(m.base + path)})
+		offers = append(offers, map[string]any{"@type": "Offer", "price": m.price(v.Cents), "priceCurrency": m.config.Currency, "availability": stock, "itemCondition": state, "url": m.full(m.base + path)})
 	}
-	out := map[string]any{"@context": "https://schema.org", "@type": "Product", "name": p.Name, "offers": offers}
+	out := map[string]any{"@context": "https://schema.org", "@type": "Product", "name": p.Name, "sku": p.ID, "url": m.full(m.base + path), "offers": offers}
 	if p.Description != "" {
 		out["description"] = p.Description
 	}
@@ -811,6 +943,15 @@ func (m *Module) handleSuggest(c *gin.Context) {
 			m.config.Logger.Error("storefront-ui: suggest", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "something went wrong, try again"})
 			return
+		}
+		if m.config.Shops != nil {
+			shops, err := m.config.Shops(c.Request.Context(), q)
+			if err != nil {
+				m.config.Logger.Error("storefront-ui: suggest", "error", err)
+			}
+			for _, s := range shops[:min(len(shops), 3)] {
+				out = append(out, item{s.Name, m.base + "/s/" + url.PathEscape(s.Slug), m.small(s.Image, 200), m.text("Shop")})
+			}
 		}
 		for _, p := range found {
 			out = append(out, item{p.Name, m.base + "/p/" + url.PathEscape(p.Slug), m.small(p.Image, 200), m.money(p.Cents)})

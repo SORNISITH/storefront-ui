@@ -6,12 +6,15 @@
 <title>{{.Title}}{{if ne .Title .Config.Title}} | {{.Config.Title}}{{end}}</title>
 {{with .Description}}<meta name="description" content="{{.}}">{{end}}
 {{if .Hide}}<meta name="robots" content="noindex">{{else}}<link rel="canonical" href="{{.Path}}">
-<meta property="og:site_name" content="{{.Config.Title}}"><meta property="og:type" content="{{if eq .Path (print .Config.URL .Base "/")}}website{{else}}article{{end}}"><meta property="og:url" content="{{.Path}}"><meta property="og:title" content="{{.Title}}">{{with .Description}}<meta property="og:description" content="{{.}}">{{end}}{{with .Image}}<meta property="og:image" content="{{.}}"><meta name="twitter:card" content="summary_large_image">{{end}}{{end}}
-<style>{{.CSS}}</style>
+<meta property="og:site_name" content="{{.Config.Title}}"><meta property="og:type" content="{{if eq .Path (print .Config.URL .Base "/")}}website{{else if .Crumbs}}product{{else}}article{{end}}"><meta property="og:url" content="{{.Path}}"><meta property="og:title" content="{{.Title}}">{{with .Description}}<meta property="og:description" content="{{.}}">{{end}}{{with .Image}}<meta property="og:image" content="{{.}}"><meta name="twitter:card" content="summary_large_image">{{end}}{{with .Price}}<meta property="product:price:amount" content="{{.}}"><meta property="product:price:currency" content="{{$.Config.Currency}}">{{end}}{{end}}
+{{if .Config.App}}<link rel="manifest" href="{{.Base}}/app.webmanifest"><link rel="icon" href="{{if .Config.Icon}}{{.Config.Icon}}{{else}}{{.Base}}/storefront/icon-192.png{{end}}"><link rel="apple-touch-icon" href="{{if .Config.Icon}}{{.Config.Icon}}{{else}}{{.Base}}/storefront/icon-192.png{{end}}"><meta name="theme-color" content="{{.Config.Color}}">
+{{end}}<style>{{.CSS}}</style>
+<script src="{{.Base}}/storefront/bar.js?v={{barVersion}}"></script>
+<link rel="expect" href="#all" blocking="render">
 </head>
 <body>
 <a class="skip" href="#main">{{t "Go to the content"}}</a>
-{{template "bar" .}}<script src="{{.Base}}/storefront/bar.js?v={{barVersion}}" data-orders="{{.Config.OrdersAPI}}" data-rights="{{.Config.RightsAPI}}" data-langs="{{.Config.LangAPI}}"></script>
+{{template "bar" .}}<script src="{{.Base}}/storefront/bar.js?v={{barVersion}}" data-orders="{{.Config.OrdersAPI}}" data-rights="{{.Config.RightsAPI}}" data-langs="{{.Config.LangAPI}}"{{if .Config.App}} data-app="{{.Base}}/"{{end}}></script>
 <main id="main" tabindex="-1">{{end}}
 
 {{define "end"}}</main>
@@ -22,13 +25,13 @@
 <div class="end"><span>{{.Config.Title}}</span>{{if .Config.Languages}}{{$lang := .Config.Lang}}<div role="group" aria-label="{{t "Language"}}">{{range .Config.Languages}}<button type="button" data-lang="{{.Code}}" lang="{{.Code}}"{{if eq .Code $lang}} aria-current="true"{{end}}>{{with .Flag}}<img class="flag" src="{{.}}" alt="" width="24" height="16">{{end}}{{.Name}}</button>{{end}}</div>{{end}}</div></footer>
 <div id="note" role="status" hidden></div>
 <script type="application/json" id="settings">{{.Settings}}</script>
-<script type="module" src="{{.Base}}/storefront/store.js"></script>
-</body>
+<script type="module" src="{{.Base}}/storefront/store.js?v={{storeVersion}}"></script>
+<i id="all" hidden></i></body>
 </html>{{end}}
 
 {{define "pic"}}{{if .Image}}<img class="pic" src="{{small .Image 400}}" alt="" loading="lazy" width="400" height="400">{{else}}<span class="pic" aria-hidden="true">{{letter .Name}}</span>{{end}}{{end}}
 
-{{define "tile"}}{{template "pic" .}}<span class="price">{{money .Cents}}{{if .Was}} <s>{{money .Was}}</s> <i class="off">-{{off .Was .Cents}}%</i>{{end}}</span><span class="title">{{.Name}}</span>{{if preorder .Cents}}{{else if lt .Stock 1}}<span class="bad">{{t "Sold out"}}</span>{{else if .Brand}}<span class="muted">{{.Brand}}</span>{{end}}{{end}}
+{{define "tile"}}{{template "pic" .}}<span class="price">{{money .Cents}}{{if .Was}} <s>{{money .Was}}</s> <i class="off">-{{off .Was .Cents}}%</i>{{end}}</span><span class="title">{{.Name}}</span>{{if preorder .Cents}}<span class="muted">&nbsp;</span>{{else if lt .Stock 1}}<span class="bad">{{t "Sold out"}}</span>{{else if .Brand}}<span class="muted">{{.Brand}}</span>{{else}}<span class="muted">&nbsp;</span>{{end}}{{end}}
 
 {{define "info"}}{{template "top" .}}<article part="text" class="box info"><h1>{{.Title}}</h1>{{range .Data}}{{if .Head}}<h2>{{.Text}}</h2>{{else}}<p>{{.Text}}</p>{{end}}{{end}}</article>{{template "end" .}}{{end}}
 
@@ -48,7 +51,7 @@
   </div>
 </header>{{end}}
 
-{{define "outside"}}<style>.nz-bar:not(:has(~:not(script))){visibility:hidden}</style><div class="nz-bar" part="navigation"><template shadowrootmode="open"><style>{{.CSS}}</style>{{template "bar" .}}</template></div><script src="{{.Base}}/storefront/bar.js?v={{barVersion}}" data-orders="{{.Config.OrdersAPI}}" data-rights="{{.Config.RightsAPI}}" data-langs="{{.Config.LangAPI}}"></script>{{end}}
+{{define "outside"}}<style>.nz-bar:not(:has(~:not(script))){visibility:hidden}</style><div class="nz-bar" part="navigation"><template shadowrootmode="open"><style>{{.CSS}}</style>{{template "bar" .}}</template></div><script src="{{.Base}}/storefront/bar.js?v={{barVersion}}" data-orders="{{.Config.OrdersAPI}}" data-rights="{{.Config.RightsAPI}}" data-langs="{{.Config.LangAPI}}"{{if .Config.App}} data-app="{{.Base}}/"{{end}}></script>{{end}}
 
 {{define "face"}}{{if .Image}}<img src="{{small .Image 400}}" alt="" width="128" height="128">{{else}}<span class="pic" aria-hidden="true">{{letter .Name}}</span>{{end}}{{end}}
 

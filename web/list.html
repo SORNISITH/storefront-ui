@@ -8,8 +8,9 @@
   {{if $.Config.States}}{{$state := $f.Get "state"}}<label>{{t "Condition"}}<select name="state"><option value="">{{t "All"}}</option>{{range $.Config.States}}<option value="{{.}}"{{if eq . $state}} selected{{end}}>{{t .}}</option>{{end}}</select></label>{{end}}
   <label class="check"><input type="checkbox" name="stock" value="1"{{if $f.Get "stock"}} checked{{end}}>{{t "In stock"}}</label><label class="check"><input type="checkbox" name="sale" value="1"{{if $f.Get "sale"}} checked{{end}}>{{t "On sale"}}</label>
   <button class="primary">{{t "Show"}}</button></form></details>
+{{if .Shops}}<section part="shops" class="row-of"><h2>{{t "Shops"}}</h2><ul class="shops">{{range .Shops}}<li><a href="{{$.Base}}/s/{{.Slug}}"><span class="face">{{template "face" .}}</span><span><b>{{.Name}}</b>{{with .Province}}<span class="muted">{{t .}}</span>{{end}}</span></a></li>{{end}}</ul></section>{{end}}
 <div part="products">{{if .Products}}<ul class="shelf" id="list">{{range .Products}}<li><a href="{{$.Base}}/p/{{.Slug}}">{{template "tile" .}}</a></li>{{end}}</ul>
 {{if .Next}}<p class="center"><a class="btn more" id="more" rel="next" href="{{.Next}}">{{t "Show more"}}</a></p>{{end}}
-{{else}}<p class="empty">{{t "Nothing found."}}</p>{{end}}</div>
+{{else}}<p class="empty">{{if .Shops}}{{t "No products with this name."}}{{else}}{{t "Nothing found."}}{{end}}</p>{{end}}</div>
 {{with .Shop}}{{if and $.Config.Reviews .Topic}}{{template "reviews" .Topic}}<script type="module" src="{{$.Config.Reviews}}"></script>{{end}}{{end}}
 {{end}}{{template "end" .}}{{end}}

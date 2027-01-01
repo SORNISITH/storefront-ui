@@ -1,0 +1,4 @@
+{"prefetch": [
+  {"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": ["/api/*", "{base}/p/*", "{base}/s/*", "{base}/u/*"]}}]}, "eagerness": "moderate"},
+  {"where": {"href_matches": ["{base}/p/*", "{base}/s/*", "{base}/u/*"]}, "eagerness": "conservative"}
+]}

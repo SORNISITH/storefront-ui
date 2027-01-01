@@ -37,6 +37,10 @@ err := store.Init()
 | `WishAPI` | `string` | none; `"/api/shop/wishes"`: a "Save" button |
 | `Reviews` | `string` | none; `"/comments/comments.js"` of `comment-ui`: reviews on `product:ID` |
 | `Shop` | `func(ctx, key string) (*Shop, error)` | none; pages of sellers with cover, stars and numbers, `key` is a slug or `Detail.Seller`, `nil` = 404 |
+| `Shops` | `func(ctx, text string) ([]Shop, error)` | none; the search also shows sellers with this text in the name |
+| `App` | `bool` | `false`; `true`: people can install the shop on the phone, seen pages open without internet; needs https |
+| `Icon` | `string` | a shopping bag; `"/logo-512.png"`: square PNG of 512 pixels |
+| `Color` | `string` | `"#1f2d3d"`, color around the app |
 | `Person` | `func(ctx, key string) (*Shop, error)` | none; the same page for a buyer, `/u/:key`, not for search engines |
 | `OnView` | `func(c *gin.Context, id string)` | none; count a visit of a shop or a person, `member-api` |
 | `LikeAPI` | `string` | none; `"/api/members/likes"` of `member-api` |
@@ -87,11 +91,12 @@ storefrontui.Config{
 | `GET` | `/c/:slug?sort=cheap&min=&max=&stock=1&sale=1&state=used` | filter, also for `/search` `/s/:slug`; `sort`: `cheap`, `dear`, `popular` |
 | `GET` | `/u/:key` | page of a buyer |
 | `GET` | `/info/:slug` | a text of `Pages` |
-| `GET` | `/p/:slug` | one product with data for search engines (schema.org) |
-| `GET` | `/search?q=red` | results |
+| `GET` | `/p/:slug` | one product with its own link to copy and data for search engines (schema.org) |
+| `GET` | `/search?q=red` | products, and shops with this name |
 | `GET` | `/suggest?q=red` | JSON for the search field |
+| `GET` | `/app.webmanifest` `/sw.js` `/offline` | with `App`: the shop as an app |
 | `GET` | `/sitemap.xml` `/robots.txt` | for search engines |
-| `GET` | `/storefront/store.css` `/storefront/store.js` `/storefront/bar.js` | style and scripts |
+| `GET` | `/storefront/store.css` `/storefront/store.js` `/storefront/bar.js` `/storefront/links.json` | style, scripts, which links are loaded early |
 
 ## Theme
 

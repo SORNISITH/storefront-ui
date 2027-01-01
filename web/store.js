@@ -130,6 +130,17 @@ if (wish) {
   });
 }
 
+// The address of a product, without the rest of a copied one.
+const copy = $('copy'), share = $('share');
+if (copy) {
+  const link = () => new URL(copy.dataset.link, location.href).href;
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(link()); say(set.texts.copied); } catch { prompt(copy.textContent, link()); } // no clipboard without https
+  });
+  share.hidden = !navigator.share;
+  share.addEventListener('click', () => navigator.share({ title: document.title, url: link() }).catch(() => {}));
+}
+
 // Like a shop or a person.
 const like = $('like');
 if (like) {
