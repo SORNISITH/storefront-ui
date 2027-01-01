@@ -181,7 +181,7 @@ func TestSellers(t *testing.T) {
 		t.Errorf("%+v", asked)
 	}
 	for _, page := range []string{"/s/ann", "/u/ann"} {
-		has(t, get(page, 200), `src="/cover.jpg"`, "✓ Verified", "★ 4.2", `id="like" data-id="u1"`, "<b>7</b>", "<dt>Orders</dt><dd>12</dd>", `topic="shop:u1"`)
+		has(t, get(page, 200), `src="/cover.jpg"`, `class="ok-badge gold" role="img" aria-label="Verified"`, "★ 4.2", `id="like" data-id="u1"`, "<b>7</b>", "<dt>Orders</dt><dd>12</dd>", `topic="shop:u1"`)
 	}
 	get("/s/bob", 404)
 	get("/u/bob", 404)

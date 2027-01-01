@@ -308,7 +308,7 @@ func Header(config Config) (template.HTML, error) {
 		return "", err
 	}
 	// Inside a shadow root, so its styles and the styles of the page do not touch each other.
-	style := strings.ReplaceAll(sheet+m.config.CSS, ":root", ":host") + fmt.Sprintf(":host{--scale:%g;color-scheme:inherit;display:contents!important;font:.95rem/1.5 var(--font)}", m.config.Scale)
+	style := strings.ReplaceAll(sheet+m.config.CSS, ":root", ":host") + fmt.Sprintf(":host{--scale:%g;color-scheme:inherit;display:contents;font:.95rem/1.5 var(--font)}", m.config.Scale)
 	// "rem" is the letter size of the other page, --rem is the one of the shop, so the bar has the same size everywhere.
 	style = strings.ReplaceAll(style, "html{font-size:", ":host{--rem:")
 	style = rems.ReplaceAllStringFunc(style, func(s string) string {
