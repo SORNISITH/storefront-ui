@@ -102,4 +102,5 @@ storefrontui.Config{CSS: themeui.Dracula.CSS()}                         // only 
 
 ## Limits
 
-- The first page shows 12 categories at most, one file of the sitemap has 50,000 addresses.
+- The first page shows 12 categories at most.
+- Over 50,000 addresses `/sitemap.xml` is an index of `/sitemap.xml?part=1`, `2`, ...; products that cannot be read in 50 seconds are not in it.

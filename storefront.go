@@ -178,22 +178,24 @@ type Module struct {
 	pages  *template.Template
 	texts  map[string]string
 	base   string
-	homes  [5]kept // with Config.Random each visit gets one of them, else the first
-	site   kept
+	homes  [5]kept[[]byte] // with Config.Random each visit gets one of them, else the first
+	site   kept[[][]byte]  // files of the sitemap, the index is the first one when there are more
 }
 
+const sitemapSize = 50_000 // addresses in one file, search engines read no more
+
 // kept [Private]: a page that is made again when it is old; one request at a time makes it.
-type kept struct {
+type kept[T any] struct {
 	mu   sync.Mutex
-	body []byte
+	body T
 	at   time.Time
 }
 
 // get [Private]: returns the saved page or makes a new one.
-func (k *kept) get(fresh time.Duration, build func() ([]byte, error)) ([]byte, error) {
+func (k *kept[T]) get(fresh time.Duration, build func() (T, error)) (T, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if k.body != nil && time.Since(k.at) < fresh {
+	if !k.at.IsZero() && time.Since(k.at) < fresh {
 		return k.body, nil
 	}
 	body, err := build()
@@ -801,9 +803,9 @@ func (m *Module) handleSuggest(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-// handleSitemap [Route]: GET /sitemap.xml
+// handleSitemap [Route]: GET /sitemap.xml, with many products an index of /sitemap.xml?part=1, 2, ...
 func (m *Module) handleSitemap(c *gin.Context) {
-	body, err := m.site.get(time.Hour, func() ([]byte, error) {
+	files, err := m.site.get(time.Hour, func() ([][]byte, error) {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 50*time.Second)
 		defer cancel()
 		all, err := m.config.Categories(ctx)
@@ -813,11 +815,8 @@ func (m *Module) handleSitemap(c *gin.Context) {
 		type address struct {
 			Loc string `xml:"loc"`
 		}
-		list := struct {
-			XMLName xml.Name  `xml:"http://www.sitemaps.org/schemas/sitemap/0.9 urlset"`
-			URL     []address `xml:"url"`
-		}{}
-		add := func(path string) { list.URL = append(list.URL, address{m.full(m.base + path)}) }
+		list := []address{}
+		add := func(path string) { list = append(list, address{m.full(m.base + path)}) }
 		add("/")
 		for _, page := range m.config.Pages {
 			add("/info/" + page.Slug)
@@ -825,9 +824,13 @@ func (m *Module) handleSitemap(c *gin.Context) {
 		for _, one := range all {
 			add("/c/" + url.PathEscape(one.Slug))
 		}
-		// shortcut: one file holds 50,000 addresses, make a sitemap index for more.
-		for q := (Query{Limit: 100}); len(list.URL) < 49_900; {
+		for q := (Query{Limit: 100}); ; {
 			found, next, err := m.config.Products(ctx, q)
+			if ctx.Err() != nil && len(list) > sitemapSize {
+				// shortcut: reads products for 50 seconds, save the addresses in a table when a shop has more.
+				m.config.Logger.Warn("storefront-ui: the sitemap is not complete", "addresses", len(list))
+				break
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -839,14 +842,38 @@ func (m *Module) handleSitemap(c *gin.Context) {
 			}
 			q.Cursor = next
 		}
-		body, err := xml.Marshal(list)
-		return append([]byte(xml.Header), body...), err
+		files, parts := [][]byte{nil}, []address{}
+		for some := range slices.Chunk(list, sitemapSize) {
+			body, err := xml.Marshal(struct {
+				XMLName xml.Name  `xml:"http://www.sitemaps.org/schemas/sitemap/0.9 urlset"`
+				URL     []address `xml:"url"`
+			}{URL: some})
+			if err != nil {
+				return nil, err
+			}
+			parts = append(parts, address{m.full(m.base + "/sitemap.xml?part=" + strconv.Itoa(len(files)))})
+			files = append(files, append([]byte(xml.Header), body...))
+		}
+		if len(parts) == 1 {
+			return files[1:], nil
+		}
+		index, err := xml.Marshal(struct {
+			XMLName xml.Name  `xml:"http://www.sitemaps.org/schemas/sitemap/0.9 sitemapindex"`
+			Sitemap []address `xml:"sitemap"`
+		}{Sitemap: parts})
+		files[0] = append([]byte(xml.Header), index...)
+		return files, err
 	})
 	if err != nil {
 		m.send(c, 0, nil, err)
 		return
 	}
-	c.Data(http.StatusOK, "application/xml; charset=utf-8", body)
+	part, err := strconv.Atoi(c.DefaultQuery("part", "0"))
+	if err != nil || part < 0 || part >= len(files) {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	c.Data(http.StatusOK, "application/xml; charset=utf-8", files[part])
 }
 
 // handleRobots [Route]: GET /robots.txt

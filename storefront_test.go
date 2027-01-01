@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -257,4 +258,30 @@ func TestLanguages(t *testing.T) {
 			t.Errorf("%q is not in every language", key)
 		}
 	}
+}
+
+func TestBigSitemap(t *testing.T) {
+	const products = 60_000
+	get, _ := shop(t, func(c *Config) {
+		c.Products = func(_ context.Context, q Query) ([]Product, string, error) {
+			start, _ := strconv.Atoi(q.Cursor)
+			page := []Product{}
+			for n := start; n < min(start+q.Limit, products); n++ {
+				page = append(page, Product{Slug: "p" + strconv.Itoa(n), Name: "P"})
+			}
+			next := ""
+			if start+q.Limit < products {
+				next = strconv.Itoa(start + q.Limit)
+			}
+			return page, next, nil
+		}
+	})
+	index := get("/sitemap.xml", 200)
+	has(t, index, "<sitemapindex", "<loc>https://example.com/sitemap.xml?part=1</loc>", "<loc>https://example.com/sitemap.xml?part=2</loc>")
+	first, second := strings.Count(get("/sitemap.xml?part=1", 200), "<url>"), strings.Count(get("/sitemap.xml?part=2", 200), "<url>")
+	if first != sitemapSize || first+second != products+3 { // the first page and two categories
+		t.Error(first, second)
+	}
+	get("/sitemap.xml?part=3", 404)
+	get("/sitemap.xml?part=x", 404)
 }
