@@ -69,11 +69,11 @@ label{display:block;font-size:.9rem;font-weight:600;margin:.8rem 0}label>:is(inp
 .numbers{display:flex;flex-wrap:wrap;gap:1rem 2.5rem;margin:0;padding:1.2rem 1.3rem}.numbers dt{color:var(--muted);font-size:.85rem}.numbers dd{margin:0;font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums}.numbers a{text-decoration:none}.numbers small{font-weight:400;color:var(--muted)}.about{padding:0 1.3rem 1.3rem;margin:0}#reviews{border:0;margin-top:var(--gap)}.gap{margin:1.2rem 0 .6rem;font-size:1.25rem}
 @media(max-width:46rem){.who{gap:.2rem 1rem;padding-inline:.9rem}.face{width:6rem;height:6rem}.numbers{gap:.8rem 1.6rem;padding:.9rem}.about{padding-inline:.9rem}.hero{margin-inline:-.6rem}}
 @media(max-width:22rem){#orders{display:none!important}}
-/* a computer: logo, search and menu share the width of the page; on a wide screen language and bell stay at the edge of the screen */
-@media(min-width:60rem){header{padding-inline:max(1rem,50% - 45rem)}#search{max-width:40rem;margin-inline:auto}.mine{margin-left:0}}
+/* a computer: logo, search and menu fill the width of the page, the search takes the free space; on a wide screen language and bell stay at the edge of the screen */
+@media(min-width:60rem){header{padding-inline:max(1rem,50% - 45rem)}.mine{margin-left:0}}
 @media(min-width:112rem){.mine .lang{position:absolute;right:1rem;transform:none}.mine .lang:has(~.news:not([hidden])){right:4.15rem}.mine .news{position:absolute;right:.5rem;left:auto;margin:0}}
 /* the bar on the left or right side, see layout-ui */
-@media(min-width:60rem){@container bar (max-width:30rem){#search{flex:none;min-width:0;max-width:none;margin:0}header nav{flex-direction:column;align-items:stretch}.mine{display:contents}.mine .lang{position:relative;right:auto;transform:none}.mine .news{position:relative;right:auto;left:0}.mine .menu{right:auto;left:0}}}
+@media(min-width:60rem){@container bar (max-width:30rem){#search{flex:none;min-width:0}header nav{flex-direction:column;align-items:stretch}.mine{display:contents}.mine .lang{position:relative;right:auto;transform:none}.mine .news{position:relative;right:auto;left:0}.mine .menu{right:auto;left:0}}}
 /* nothing moves while the page loads: the bar shows when it is complete, "Sign in" and "Account" share one place */
 body:not(:has(>main))>header>*{visibility:hidden}
 @media(min-width:60rem){.me{display:grid;justify-items:end}.me>*{grid-area:1/1}.me>[hidden]{display:flex!important;visibility:hidden}}
