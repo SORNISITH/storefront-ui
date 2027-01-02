@@ -206,22 +206,27 @@ $('ask')?.addEventListener('submit', async e => {
   } catch (error) { say(error.message || set.texts.error, true); button.disabled = false; }
 });
 
-// The owner changes the photo and the cover on the page.
-for (const field of document.querySelectorAll('[data-photo]')) field.addEventListener('change', async () => {
-  const file = field.files[0], pen = field.parentNode, box = pen.parentNode;
-  if (!file) return;
-  const body = new FormData();
-  body.append('file', file); field.value = ''; pen.ariaBusy = 'true';
-  const read = async r => { const out = r.status === 204 ? {} : await r.json().catch(() => ({})); if (!r.ok) throw new Error(out.error); return out; };
-  try {
-    const { url } = await read(await fetch(set.files + '?public=1', { method: 'POST', headers: { Accept: 'application/json' }, body }));
-    await read(await fetch(field.dataset.api, { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ [field.dataset.photo]: url }) }));
-    for (const old of box.querySelectorAll('img, .pic')) old.remove();
-    box.prepend(make('img', null, { src: url + '?w=' + (field.dataset.photo === 'cover' ? 1600 : 400), alt: '' }));
-    say(set.texts.saved);
-  } catch (error) { say(error.message || set.texts.error, true); }
-  pen.ariaBusy = 'false';
-});
+// The owner moves, zooms and changes the photo and the cover on the page.
+const fields = document.querySelectorAll('[data-photo]');
+if (fields.length) import(set.files + '/crop.js').catch(() => null).then(cut => { for (const field of fields) {
+  const pen = field.parentNode, box = pen.parentNode, cover = field.dataset.photo === 'cover';
+  const take = async file => {
+    if (!file) return;
+    const body = new FormData();
+    body.append('file', file); pen.ariaBusy = 'true'; field.disabled = true;
+    const read = async r => { const out = r.status === 204 ? {} : await r.json().catch(() => ({})); if (!r.ok) throw new Error(out.error); return out; };
+    try {
+      const { url } = await read(await fetch(set.files + '?public=1', { method: 'POST', headers: { Accept: 'application/json' }, body }));
+      await read(await fetch(field.dataset.api, { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ [field.dataset.photo]: url }) }));
+      for (const old of box.querySelectorAll('img, .pic')) old.remove();
+      box.prepend(make('img', null, { src: url + '?w=' + (cover ? 1600 : 400), alt: '' }));
+      say(set.texts.saved);
+    } catch (error) { say(error.message || set.texts.error, true); }
+    pen.ariaBusy = 'false'; field.disabled = false;
+  };
+  if (cut) cut.field(field, { ratio: cover ? 4 : 1 }, () => box.querySelector('img')?.getAttribute('src').split('?w=')[0], take);
+  else field.addEventListener('change', () => { const file = field.files[0]; field.value = ''; take(file); });
+} });
 
 // The person shows a list to everybody or keeps it private.
 document.addEventListener('change', async e => {
