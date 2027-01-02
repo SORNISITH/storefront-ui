@@ -370,13 +370,13 @@ func TestOwnPage(t *testing.T) {
 	person := get("/u/u1?tab=bids", 200)
 	has(t, person, "Hat &lt;b&gt;", `href="/p/hat"`)
 	for _, text := range []string{page, person} {
-		if strings.Contains(text, "data-photo") || strings.Contains(text, "data-tab") || strings.Contains(text, "Ring") || strings.Contains(text, `href="/sell"`) {
+		if strings.Contains(text, "data-photo") || strings.Contains(text, "data-tab") || strings.Contains(text, "Ring") || strings.Contains(text, `href="/sell?`) {
 			t.Error("a visitor gets the tools of the owner")
 		}
 	}
 	has(t, get("/suggest?q=ann", 200), "Not verified")
 	own = true
-	has(t, get("/s/ann", 200), `data-photo="image" data-api="/api/pictures"`, `data-photo="cover"`, `href="/sell">Manage my shop`)
+	has(t, get("/s/ann", 200), `data-photo="image" data-api="/api/pictures?shop=u1"`, `data-photo="cover"`, `href="/sell?shop=u1">Manage my shop`, `<span class="tag">Shop</span>`)
 	has(t, get("/u/u1?tab=bids", 200), `data-photo="photo" data-api="/api/me"`, `data-tab="bids"`, "Ring", "$1.50")
 	if opened != "bids" {
 		t.Error(opened)

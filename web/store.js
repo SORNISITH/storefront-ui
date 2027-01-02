@@ -203,8 +203,9 @@ for (const field of document.querySelectorAll('[data-photo]')) field.addEventLis
 });
 
 // The person shows a list to everybody or keeps it private.
-document.querySelector('[data-tab]')?.addEventListener('change', async e => {
+document.addEventListener('change', async e => {
   const tick = e.target;
+  if (!tick.dataset.tab) return;
   tick.disabled = true;
   try {
     const r = await fetch(set.tab + '/' + tick.dataset.tab, { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ public: tick.checked }) });
@@ -214,6 +215,35 @@ document.querySelector('[data-tab]')?.addEventListener('change', async e => {
   } catch (error) { tick.checked = !tick.checked; say(error.message || set.texts.error, true); }
   tick.disabled = false;
 });
+
+// The lists of a person change without a new page.
+if ($('activity')) {
+  const tabOf = () => new URLSearchParams(location.search).get('tab');
+  let now = tabOf(), last = 0;
+  const open = async url => {
+    const mine = ++last;
+    $('activity').ariaBusy = 'true';
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw 0;
+      const next = new DOMParser().parseFromString(await r.text(), 'text/html').getElementById('activity');
+      if (mine !== last) return false;
+      if (!next) throw 0;
+      $('activity').replaceWith(next);
+      return true;
+    } catch { if (mine === last) location.href = url; return false; }
+  };
+  document.addEventListener('click', async e => {
+    const link = e.target.closest?.('#activity nav a');
+    if (!link || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const url = link.href;
+    if (!await open(url)) return;
+    history.pushState(null, '', url.split('#')[0]); now = tabOf();
+    document.querySelector('#activity [aria-current]').focus({ preventScroll: true });
+  });
+  addEventListener('popstate', () => { if (tabOf() !== now) { now = tabOf(); open(location.href); } });
+}
 
 // Every upload field takes files that are dropped on it; a file next to it does not open and close the page.
 const fits = (field, file) => !field.accept || field.accept.split(',').some(a => a.trim().startsWith('.') ? file.name.toLowerCase().endsWith(a.trim()) : new RegExp('^' + a.trim().replace('*', '.*') + '$').test(file.type));

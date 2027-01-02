@@ -172,10 +172,10 @@ type Config struct {
 	Shops          func(ctx context.Context, text string) ([]Shop, error)              // sellers with this text in the name, 8 at most, for the search; nil -> only products
 	Person         func(ctx context.Context, key string) (*Shop, error)                // a buyer for /u/:key, nil = 404; nil -> no pages for people
 	EditURL        func(c *gin.Context, id string) string                              // "/profile" when this visitor is the person: button "Edit profile"; "" -> no button
-	SellURL        string                                                              // "/sell": "Manage my shop" on the own shop page, needs EditURL; "" -> no button
+	SellURL        string                                                              // "/sell", "?shop=ID" is added: "Manage my shop" on the own shop page, needs EditURL; "" -> no button
 	Tabs           func(ctx context.Context, id, open string, own bool) ([]Tab, error) // lists of a person, with the Cards of the tab open ("" = the first); own = false -> return only the public ones; needs EditURL
 	TabAPI         string                                                              // "/api/shop/shown", PUT {TabAPI}/{Tab.Key} {"public": true}: the person shows or hides a list
-	ShopPhotoAPI   string                                                              // "/api/sellers/me/pictures" of seller-api, PUT {"image"} or {"cover"}: the owner changes them on the page; needs Files and EditURL
+	ShopPhotoAPI   string                                                              // "/api/sellers/me/pictures" of seller-api, "?shop=ID" is added, PUT {"image"} or {"cover"}: the owner changes them on the page; needs Files and EditURL
 	PersonPhotoAPI string                                                              // "/api/users/me" of user-api, PUT {"photo"} or {"cover"}
 	Unverified     bool                                                                // true -> shops without Verified get "Not verified"
 	OnView         func(c *gin.Context, id string)                                     // somebody opened the page of a shop or a person
@@ -727,8 +727,14 @@ func (m *Module) handleList(c *gin.Context) {
 			return
 		}
 		if m.config.EditURL != nil && m.config.EditURL(c, shop.ID) != "" {
-			c.Header("Cache-Control", "no-store") // not for the copy of the phone
-			shop.EditURL, shop.Photos = m.config.SellURL, m.config.ShopPhotoAPI
+			c.Header("Cache-Control", "no-store")       // not for the copy of the phone
+			this := "?shop=" + url.QueryEscape(shop.ID) // a person can have many shops
+			if m.config.SellURL != "" {
+				shop.EditURL = m.config.SellURL + this
+			}
+			if m.config.ShopPhotoAPI != "" {
+				shop.Photos = m.config.ShopPhotoAPI + this
+			}
 		}
 		v.Title, v.Description, v.Image, q.Seller, q.Category, data.Shop = shop.Name, short(shop.About), shop.Image, shop.ID, "", shop
 		if m.config.OnView != nil && q.Cursor == "" {
