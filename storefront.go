@@ -100,6 +100,23 @@ type Shop struct {
 	Numbers  []Fact    // {{"Orders", "12"}}
 	Since    time.Time // the first day here
 	EditURL  string    // from Config.EditURL
+	Photos   string    // from Config.ShopPhotoAPI or PersonPhotoAPI, for the owner
+	Tabs     []Tab     // from Config.Tabs
+}
+
+// Tab [Public]: a list on the page of a person: what they bought, their bids.
+type Tab struct {
+	Key    string // "bought"
+	Name   string // "Bought"
+	Public bool   // false -> only the person sees it
+	Cards  []Card // only of the open tab
+}
+
+// Card [Public]: one thing in a Tab.
+type Card struct {
+	Name, Image, URL string // no URL -> no link
+	Text             string // "You win", below the name
+	Cents            int64  // 0 -> no price
 }
 
 // Page [Public]: a text of your shop, "## " starts a title: {"terms", "Terms", "## Payment\nYou pay to the seller."}.
@@ -133,51 +150,57 @@ type Language struct {
 
 // Config [Public]: settings and dependencies.
 type Config struct {
-	Router      gin.IRouter                                                   // required
-	Categories  func(ctx context.Context) ([]Category, error)                 // required
-	Products    func(ctx context.Context, q Query) ([]Product, string, error) // required, returns the cursor of the next page or ""
-	Product     func(ctx context.Context, slug string) (*Detail, error)       // required, nil = 404
-	URL         string                                                        // "https://example.com", for search engines and shared links
-	Title       string                                                        // "Shop" (default)
-	Description string                                                        // text for search engines
-	Image       string                                                        // "/logo.png", shown with a shared link
-	Lang        string                                                        // "en" (default) | "km" | "vi" | "zh"
-	Languages   []Language                                                    // {{"en", "English"}, {"km", "ខ្មែរ"}}: a list to choose, needs LangAPI and one module for each language, see lang.Pages of lang-api
-	LangAPI     string                                                        // "/api/lang" of lang-api, gets {"lang": "km"}
-	Texts       map[string]string                                             // {"Add to cart": "Buy"}
-	Currency    string                                                        // "USD" (default), prices in cents; "KHR" in riel
-	CartAPI     string                                                        // "/api/shop/cart", GET {"quantity"} and POST {"variant_id", "quantity"}; "" -> no cart
-	PreOrderAPI string                                                        // "/api/contact", contact-api: a product without a price gets a pre-order form; "" -> it costs 0
-	WishAPI     string                                                        // "/api/shop/wishes", PUT and DELETE {WishAPI}/{Detail.ID}; "" -> no "Save" button
-	Reviews     string                                                        // "/comments/comments.js", script of comment-ui; "" -> no reviews
-	Shop        func(ctx context.Context, key string) (*Shop, error)          // by slug or Detail.Seller, nil = 404; nil -> no pages for sellers
-	Shops       func(ctx context.Context, text string) ([]Shop, error)        // sellers with this text in the name, 8 at most, for the search; nil -> only products
-	Person      func(ctx context.Context, key string) (*Shop, error)          // a buyer for /u/:key, nil = 404; nil -> no pages for people
-	EditURL     func(c *gin.Context, id string) string                        // "/profile" when this visitor is the person: button "Edit profile"; "" -> no button
-	OnView      func(c *gin.Context, id string)                               // somebody opened the page of a shop or a person
-	LikeAPI     string                                                        // "/api/members/likes", member-api: GET PUT DELETE {LikeAPI}/{Shop.ID}; "" -> no likes
-	States      []string                                                      // []string{"new", "used"}, for the filter
-	Pages       []Page                                                        // {{"privacy", "Privacy", text}}, on /info/privacy and at the end of every page
-	CartURL     string                                                        // "/shop#/cart"
-	Links       []Link                                                        // {{"Auctions", "/auctions"}}
-	Account     []Link                                                        // menu of a signed-in person: {{"Orders", "/shop#/orders"}}
-	OrdersAPI   string                                                        // "/api/shop/orders" of order-api: shows a link with the number of open orders
-	OrdersURL   string                                                        // "/shop#/orders"
-	RightsAPI   string                                                        // "/api/rights": JSON list of manage pages; not empty -> "Manage" in the account menu, opens the "url" of the first or ManageURL
-	BellURL     string                                                        // "/api/notify/bell.js" of notify-api: the bell with the news of a signed-in person
-	ManageURL   string                                                        // "/shop#/admin"
-	LogoutURL   string                                                        // "/api/logout", in the account menu
-	LoginURL    string                                                        // "/login"
-	Files       string                                                        // "/api/files", small pictures of file-api
-	App         bool                                                          // true -> people can install the shop on the phone, seen pages open without internet; needs https
-	Icon        string                                                        // "/logo-512.png", square PNG of 512 pixels for the app; "" -> a shopping bag
-	Color       string                                                        // "#1f2d3d" (default), color around the app
-	Theme       string                                                        // "auto" (default) | "light" | "dark"
-	Scale       float64                                                       // 1.5 (default), like ecommerce-ui
-	CSS         string                                                        // ":root{--primary:#a30}"
-	Fresh       time.Duration                                                 // time.Minute (default), how long the first page is kept
-	Random      bool                                                          // true -> random products on the first page, Products must know Query.Random
-	Logger      *slog.Logger                                                  // slog.Default() (default)
+	Router         gin.IRouter                                                         // required
+	Categories     func(ctx context.Context) ([]Category, error)                       // required
+	Products       func(ctx context.Context, q Query) ([]Product, string, error)       // required, returns the cursor of the next page or ""
+	Product        func(ctx context.Context, slug string) (*Detail, error)             // required, nil = 404
+	URL            string                                                              // "https://example.com", for search engines and shared links
+	Title          string                                                              // "Shop" (default)
+	Description    string                                                              // text for search engines
+	Image          string                                                              // "/logo.png", shown with a shared link
+	Lang           string                                                              // "en" (default) | "km" | "vi" | "zh"
+	Languages      []Language                                                          // {{"en", "English"}, {"km", "ខ្មែរ"}}: a list to choose, needs LangAPI and one module for each language, see lang.Pages of lang-api
+	LangAPI        string                                                              // "/api/lang" of lang-api, gets {"lang": "km"}
+	Texts          map[string]string                                                   // {"Add to cart": "Buy"}
+	Currency       string                                                              // "USD" (default), prices in cents; "KHR" in riel
+	CartAPI        string                                                              // "/api/shop/cart", GET {"quantity"} and POST {"variant_id", "quantity"}; "" -> no cart
+	PreOrderAPI    string                                                              // "/api/contact", contact-api: a product without a price gets a pre-order form; "" -> it costs 0
+	WishAPI        string                                                              // "/api/shop/wishes", PUT and DELETE {WishAPI}/{Detail.ID}; "" -> no "Save" button
+	Reviews        string                                                              // "/comments/comments.js", script of comment-ui; "" -> no reviews
+	Shop           func(ctx context.Context, key string) (*Shop, error)                // by slug or Detail.Seller, nil = 404; nil -> no pages for sellers
+	Shops          func(ctx context.Context, text string) ([]Shop, error)              // sellers with this text in the name, 8 at most, for the search; nil -> only products
+	Person         func(ctx context.Context, key string) (*Shop, error)                // a buyer for /u/:key, nil = 404; nil -> no pages for people
+	EditURL        func(c *gin.Context, id string) string                              // "/profile" when this visitor is the person: button "Edit profile"; "" -> no button
+	SellURL        string                                                              // "/sell": "Manage my shop" on the own shop page, needs EditURL; "" -> no button
+	Tabs           func(ctx context.Context, id, open string, own bool) ([]Tab, error) // lists of a person, with the Cards of the tab open ("" = the first); own = false -> return only the public ones; needs EditURL
+	TabAPI         string                                                              // "/api/shop/shown", PUT {TabAPI}/{Tab.Key} {"public": true}: the person shows or hides a list
+	ShopPhotoAPI   string                                                              // "/api/sellers/me/pictures" of seller-api, PUT {"image"} or {"cover"}: the owner changes them on the page; needs Files and EditURL
+	PersonPhotoAPI string                                                              // "/api/users/me" of user-api, PUT {"photo"} or {"cover"}
+	Unverified     bool                                                                // true -> shops without Verified get "Not verified"
+	OnView         func(c *gin.Context, id string)                                     // somebody opened the page of a shop or a person
+	LikeAPI        string                                                              // "/api/members/likes", member-api: GET PUT DELETE {LikeAPI}/{Shop.ID}; "" -> no likes
+	States         []string                                                            // []string{"new", "used"}, for the filter
+	Pages          []Page                                                              // {{"privacy", "Privacy", text}}, on /info/privacy and at the end of every page
+	CartURL        string                                                              // "/shop#/cart"
+	Links          []Link                                                              // {{"Auctions", "/auctions"}}
+	Account        []Link                                                              // menu of a signed-in person: {{"Orders", "/shop#/orders"}}
+	OrdersAPI      string                                                              // "/api/shop/orders" of order-api: shows a link with the number of open orders
+	OrdersURL      string                                                              // "/shop#/orders"
+	RightsAPI      string                                                              // "/api/rights": JSON list of manage pages; not empty -> "Manage" in the account menu, opens the "url" of the first or ManageURL
+	BellURL        string                                                              // "/api/notify/bell.js" of notify-api: the bell with the news of a signed-in person
+	ManageURL      string                                                              // "/shop#/admin"
+	LogoutURL      string                                                              // "/api/logout", in the account menu
+	LoginURL       string                                                              // "/login"
+	Files          string                                                              // "/api/files", small pictures of file-api
+	App            bool                                                                // true -> people can install the shop on the phone, seen pages open without internet; needs https
+	Icon           string                                                              // "/logo-512.png", square PNG of 512 pixels for the app; "" -> a shopping bag
+	Color          string                                                              // "#1f2d3d" (default), color around the app
+	Theme          string                                                              // "auto" (default) | "light" | "dark"
+	Scale          float64                                                             // 1.5 (default), like ecommerce-ui
+	CSS            string                                                              // ":root{--primary:#a30}"
+	Fresh          time.Duration                                                       // time.Minute (default), how long the first page is kept
+	Random         bool                                                                // true -> random products on the first page, Products must know Query.Random
+	Logger         *slog.Logger                                                        // slog.Default() (default)
 }
 
 // Module [Public]: pages of a shop, made on the server.
@@ -308,7 +331,7 @@ func (m *Module) prepare() error {
 	}
 	maps.Copy(m.texts, c.Texts)
 	var err error
-	m.pages, err = template.New("").Funcs(template.FuncMap{"barVersion": func() string { return barVersion }, "storeVersion": func() string { return storeVersion }, "t": m.text, "money": m.money, "preorder": m.preOrder, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
+	m.pages, err = template.New("").Funcs(template.FuncMap{"barVersion": func() string { return barVersion }, "storeVersion": func() string { return storeVersion }, "t": m.text, "money": m.money, "preorder": m.preOrder, "unverified": func() bool { return m.config.Unverified }, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
 	if err != nil {
 		return fmt.Errorf("storefront-ui: %w", err)
 	}
@@ -495,8 +518,8 @@ func (m *Module) render(name string, v view, all []Category) ([]byte, error) {
 	}
 	v.Image = m.full(v.Image)
 	v.Top = children(all, "")
-	v.Settings = map[string]any{"base": m.base, "cart": c.CartAPI, "ask": c.PreOrderAPI, "wish": c.WishAPI, "like": c.LikeAPI, "login": c.LoginURL, "texts": map[string]string{
-		"added": m.text("Added to the cart"), "asked": m.text("Thank you. We contact you with the price."), "copied": m.text("Link copied"), "error": m.text("Something went wrong, try again"), "left": m.text("Only {n} left"), "stock": m.text("In stock"), "sold": m.text("Sold out"), "save": m.text("Save"), "saved": m.text("Saved")}}
+	v.Settings = map[string]any{"base": m.base, "cart": c.CartAPI, "ask": c.PreOrderAPI, "wish": c.WishAPI, "like": c.LikeAPI, "files": c.Files, "tab": c.TabAPI, "login": c.LoginURL, "texts": map[string]string{
+		"added": m.text("Added to the cart"), "asked": m.text("Thank you. We contact you with the price."), "copied": m.text("Link copied"), "error": m.text("Something went wrong, try again"), "left": m.text("Only {n} left"), "stock": m.text("In stock"), "sold": m.text("Sold out"), "save": m.text("Save"), "saved": m.text("Saved"), "shown": m.text("Everybody can see this now"), "private": m.text("Only you see this now")}}
 	var body bytes.Buffer
 	err := m.pages.ExecuteTemplate(&body, name, v)
 	return body.Bytes(), err
@@ -521,7 +544,9 @@ func (m *Module) send(c *gin.Context, status int, body []byte, err error) {
 		c.String(http.StatusInternalServerError, m.text("Something went wrong, try again"))
 		return
 	}
-	c.Header("Cache-Control", "no-cache")
+	if c.Writer.Header().Get("Cache-Control") == "" {
+		c.Header("Cache-Control", "no-cache")
+	}
 	c.Header("Speculation-Rules", `"`+m.base+`/storefront/links.json"`)
 	c.Data(status, "text/html; charset=utf-8", body)
 }
@@ -700,6 +725,10 @@ func (m *Module) handleList(c *gin.Context) {
 			m.missing(c, all)
 			return
 		}
+		if m.config.EditURL != nil && m.config.EditURL(c, shop.ID) != "" {
+			c.Header("Cache-Control", "no-store") // not for the copy of the phone
+			shop.EditURL, shop.Photos = m.config.SellURL, m.config.ShopPhotoAPI
+		}
 		v.Title, v.Description, v.Image, q.Seller, q.Category, data.Shop = shop.Name, short(shop.About), shop.Image, shop.ID, "", shop
 		if m.config.OnView != nil && q.Cursor == "" {
 			m.config.OnView(c, shop.ID)
@@ -763,8 +792,27 @@ func (m *Module) handlePerson(c *gin.Context) {
 	if m.config.EditURL != nil {
 		person.EditURL = m.config.EditURL(c, person.ID)
 	}
+	data := struct {
+		*Shop
+		Open *Tab
+	}{Shop: person}
+	if person.EditURL != "" {
+		c.Header("Cache-Control", "no-store")
+		person.Photos = m.config.PersonPhotoAPI
+	}
+	if m.config.Tabs != nil {
+		if person.Tabs, err = m.config.Tabs(ctx, person.ID, c.Query("tab"), person.EditURL != ""); err != nil {
+			m.send(c, 0, nil, err)
+			return
+		}
+		for i, tab := range person.Tabs {
+			if i == 0 || tab.Key == c.Query("tab") {
+				data.Open = &person.Tabs[i]
+			}
+		}
+	}
 	// People do not want to be found by their name.
-	body, err := m.render("person", view{Title: person.Name, Path: "/u/" + url.PathEscape(c.Param("slug")), Hide: true, Data: person}, all)
+	body, err := m.render("person", view{Title: person.Name, Path: "/u/" + url.PathEscape(c.Param("slug")), Hide: true, Data: data}, all)
 	m.send(c, http.StatusOK, body, err)
 }
 
@@ -935,6 +983,7 @@ func (m *Module) handleSuggest(c *gin.Context) {
 		URL   string `json:"url"`
 		Image string `json:"image"`
 		Price string `json:"price"`
+		Badge string `json:"badge,omitempty"` // HTML, for a shop
 	}
 	out, q := []item{}, strings.TrimSpace(c.Query("q"))
 	if q != "" && utf8.ValidString(q) && len(q) <= 300 {
@@ -950,11 +999,15 @@ func (m *Module) handleSuggest(c *gin.Context) {
 				m.config.Logger.Error("storefront-ui: suggest", "error", err)
 			}
 			for _, s := range shops[:min(len(shops), 3)] {
-				out = append(out, item{s.Name, m.base + "/s/" + url.PathEscape(s.Slug), m.small(s.Image, 200), m.text("Shop")})
+				var badge strings.Builder
+				if err := m.pages.ExecuteTemplate(&badge, "seal", s); err != nil {
+					m.config.Logger.Error("storefront-ui: suggest", "error", err)
+				}
+				out = append(out, item{s.Name, m.base + "/s/" + url.PathEscape(s.Slug), m.small(s.Image, 200), m.text("Shop"), badge.String()})
 			}
 		}
 		for _, p := range found {
-			out = append(out, item{p.Name, m.base + "/p/" + url.PathEscape(p.Slug), m.small(p.Image, 200), m.money(p.Cents)})
+			out = append(out, item{p.Name, m.base + "/p/" + url.PathEscape(p.Slug), m.small(p.Image, 200), m.money(p.Cents), ""})
 		}
 	}
 	c.JSON(http.StatusOK, out)

@@ -31,6 +31,8 @@ if (set.cart) count().catch(() => {});
 // Search: suggestions under the field.
 const input = document.querySelector('#search input'), found = $('found');
 let wait, turn = 0;
+// named: the name, for a shop also the badge; the badge is HTML of our own server without any text of people.
+const named = p => { const e = make('span', p.name); if (p.badge) { const b = make('span', null, { innerHTML: p.badge }); e.append(' ', b); } return e; };
 input.addEventListener('input', () => {
   clearTimeout(wait);
   const q = input.value.trim(), mine = ++turn;
@@ -40,7 +42,7 @@ input.addEventListener('input', () => {
     if (mine !== turn || !r?.ok) return;
     const list = await r.json();
     if (mine !== turn) return;
-    found.replaceChildren(...list.map(p => { const a = make('a', null, { href: p.url }); a.append(p.image ? make('img', null, { src: p.image, alt: '', width: 40, height: 40 }) : make('span', ''), make('span', p.name), make('b', p.price)); return a; }));
+    found.replaceChildren(...list.map(p => { const a = make('a', null, { href: p.url }); a.append(p.image ? make('img', null, { src: p.image, alt: '', width: 40, height: 40 }) : make('span', ''), named(p), make('b', p.price)); return a; }));
     found.hidden = !list.length;
   }, 200);
 });
@@ -171,4 +173,34 @@ $('ask')?.addEventListener('submit', async e => {
     if (!r.ok) throw new Error(out.error);
     form.replaceChildren(form.querySelector('h1'), make('p', set.texts.asked, { role: 'status' }));
   } catch (error) { say(error.message || set.texts.error, true); button.disabled = false; }
+});
+
+// The owner changes the photo and the cover on the page.
+for (const field of document.querySelectorAll('[data-photo]')) field.addEventListener('change', async () => {
+  const file = field.files[0], pen = field.parentNode, box = pen.parentNode;
+  if (!file) return;
+  const body = new FormData();
+  body.append('file', file); field.value = ''; pen.ariaBusy = 'true';
+  const read = async r => { const out = r.status === 204 ? {} : await r.json().catch(() => ({})); if (!r.ok) throw new Error(out.error); return out; };
+  try {
+    const { url } = await read(await fetch(set.files + '?public=1', { method: 'POST', headers: { Accept: 'application/json' }, body }));
+    await read(await fetch(field.dataset.api, { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ [field.dataset.photo]: url }) }));
+    for (const old of box.querySelectorAll('img, .pic')) old.remove();
+    box.prepend(make('img', null, { src: url + '?w=' + (field.dataset.photo === 'cover' ? 1600 : 400), alt: '' }));
+    say(set.texts.saved);
+  } catch (error) { say(error.message || set.texts.error, true); }
+  pen.ariaBusy = 'false';
+});
+
+// The person shows a list to everybody or keeps it private.
+document.querySelector('[data-tab]')?.addEventListener('change', async e => {
+  const tick = e.target;
+  tick.disabled = true;
+  try {
+    const r = await fetch(set.tab + '/' + tick.dataset.tab, { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ public: tick.checked }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error);
+    say(tick.checked ? set.texts.shown : set.texts.private);
+    document.querySelector('#activity [aria-current] .lock')?.toggleAttribute('hidden', tick.checked);
+  } catch (error) { tick.checked = !tick.checked; say(error.message || set.texts.error, true); }
+  tick.disabled = false;
 });

@@ -78,3 +78,12 @@ body:not(:has(>main))>header>*{visibility:hidden}
 /* the end of the page stays under the first screen, all products in a list have the same height */
 main{min-height:calc(100vh - 4.5rem)}li .title{min-height:2.8em}
 .shops{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}.shops a{display:flex;gap:.8rem;align-items:center;padding:.6rem .9rem;text-decoration:none}.shops a:hover{background:var(--soft)}.shops .face{width:3.2rem;height:3.2rem;margin:0;border:0;flex:none}.shops .face .pic{font-size:1.3rem}.shops .muted{display:block}.row-of>h2:not(:has(a)){font-size:1rem}
+/* the first page shows pictures and prices, the names stay for search engines and screen readers */
+.clean :is(.title,.muted){position:absolute;width:1px;height:1px;min-height:0;overflow:hidden;clip-path:inset(50%)}.clean a{position:relative}.clean.four{margin-bottom:.8rem}
+.not-ok{display:inline-block;padding:.1em .5em;border:1px solid var(--line);color:var(--muted);font-size:.75rem;font-weight:600;line-height:1.3;white-space:nowrap;vertical-align:.15em}h1 .not-ok{font-size:.8rem}
+#found a>span .ok-badge{margin-left:.3rem}
+/* the owner changes the pictures on the page */
+.cover{position:relative}.pen{position:absolute;right:.6rem;bottom:.6rem;z-index:1;display:grid;place-items:center;width:2.75rem;height:2.75rem;margin:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);cursor:pointer}.pen:hover,.pen:focus-within{background:var(--primary);color:var(--on)}.pen:focus-within{outline:.15rem solid var(--gold)}.face .pen{right:0;bottom:0;width:2.4rem;height:2.4rem}.pen[aria-busy=true]{opacity:.5;pointer-events:none}
+/* lists of a person */
+.lock{display:inline-block;width:.95rem;height:.95rem;vertical-align:-.1rem;margin-left:.2rem}.share{display:flex;gap:.6rem;align-items:center;padding:.7rem 1rem;margin:0 0 var(--gap);cursor:pointer}.share input{flex:none;margin:0}.still{display:flex;flex-direction:column;height:100%;padding:.6rem;background:var(--bg)}#activity{margin-top:var(--gap);scroll-margin-top:5rem}#reviews{margin-top:0}
+@media(max-width:46rem){.numbers{display:grid;grid-template-columns:repeat(3,auto)}.cover{height:8rem}}

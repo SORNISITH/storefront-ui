@@ -334,3 +334,51 @@ func TestApp(t *testing.T) {
 	get("/storefront/icon-512.png", 200)
 	has(t, get("/offline", 200), "No internet.", "noindex")
 }
+
+func TestOwnPage(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	own, opened := false, ""
+	get, _ := shop(t, func(c *Config) {
+		c.Reviews, c.Files, c.SellURL, c.ShopPhotoAPI, c.PersonPhotoAPI, c.TabAPI, c.Unverified = "/comments/comments.js", "/api/files", "/sell", "/api/pictures", "/api/me", "/api/shown", true
+		c.Shop = func(context.Context, string) (*Shop, error) {
+			return &Shop{ID: "u1", Slug: "ann", Name: "Ann", Topic: "shop:u1"}, nil
+		}
+		c.Person = func(context.Context, string) (*Shop, error) { return &Shop{ID: "u1", Slug: "u1", Name: "Ann"}, nil }
+		c.Shops = func(context.Context, string) ([]Shop, error) {
+			return []Shop{{ID: "u1", Slug: "ann", Name: "Ann"}}, nil
+		}
+		c.EditURL = func(*gin.Context, string) string {
+			if own {
+				return "/profile"
+			}
+			return ""
+		}
+		c.Tabs = func(_ context.Context, _, open string, mine bool) ([]Tab, error) {
+			opened = open
+			tabs := []Tab{{Key: "bought", Name: "Bought", Public: true, Cards: []Card{{Name: "Hat <b>", URL: "/p/hat"}}}}
+			if mine {
+				tabs = append(tabs, Tab{Key: "bids", Name: "Bids", Cards: []Card{{Name: "Ring", Text: "Ended", Cents: 150}}})
+			}
+			return tabs, nil
+		}
+	})
+	page := get("/s/ann", 200)
+	has(t, page, "Not verified", " compact>")
+	if strings.Index(page, "<nz-comments") > strings.Index(page, `part="products"`) {
+		t.Error("the reviews are below the products")
+	}
+	person := get("/u/u1?tab=bids", 200)
+	has(t, person, "Hat &lt;b&gt;", `href="/p/hat"`)
+	for _, text := range []string{page, person} {
+		if strings.Contains(text, "data-photo") || strings.Contains(text, "data-tab") || strings.Contains(text, "Ring") || strings.Contains(text, `href="/sell"`) {
+			t.Error("a visitor gets the tools of the owner")
+		}
+	}
+	has(t, get("/suggest?q=ann", 200), "Not verified")
+	own = true
+	has(t, get("/s/ann", 200), `data-photo="image" data-api="/api/pictures"`, `data-photo="cover"`, `href="/sell">Manage my shop`)
+	has(t, get("/u/u1?tab=bids", 200), `data-photo="photo" data-api="/api/me"`, `data-tab="bids"`, "Ring", "$1.50")
+	if opened != "bids" {
+		t.Error(opened)
+	}
+}

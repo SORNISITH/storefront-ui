@@ -20,7 +20,7 @@ const keep = async (name, request, answer, most) => {
 const page = async (e, path) => {
   try {
     const r = await e.preloadResponse || await fetch(e.request);
-    if (r.ok && !r.redirected && open.test(path)) e.waitUntil(keep(pages, e.request.url, r.clone(), 60).catch(() => {}));
+    if (r.ok && !r.redirected && r.headers.get('Cache-Control') !== 'no-store' && open.test(path)) e.waitUntil(keep(pages, e.request.url, r.clone(), 60).catch(() => {}));
     return r;
   } catch (error) {
     const found = open.test(path) && await caches.match(e.request.url, { ignoreVary: true }) || await caches.match(offline, { ignoreVary: true });

@@ -48,6 +48,11 @@ err := store.Init()
 | `Pages` | `[]Page{Slug, Title, Text}` | none; terms, privacy, contact; a line with `## ` is a title |
 | `CartURL` `LoginURL` `LogoutURL` | `string` | none |
 | `EditURL` | `func(c *gin.Context, id string) string` | none; `"/profile"` when the visitor is the person of `/u/:id`: button "Edit profile" |
+| `SellURL` | `string` | none; `"/sell"`: button "Manage my shop" on the own shop page, needs `EditURL` |
+| `ShopPhotoAPI` `PersonPhotoAPI` | `string` | none; `"/api/sellers/me/pictures"`, `"/api/users/me"`: the owner changes photo and cover on the page; needs `Files` and `EditURL` |
+| `Tabs` | `func(ctx, id, open string, own bool) ([]Tab, error)` | none; lists on `/u/:id`, for example what the person bought; `own` = false: return only public lists |
+| `TabAPI` | `string` | none; `"/api/shop/shown"`: `PUT {TabAPI}/{key} {"public": true}`, the person shows or hides a list |
+| `Unverified` | `bool` | `false`; `true`: shops without `Verified` get "Not verified" on the shop page, the product page and in the search |
 | `BellURL` | `string` | none; `"/api/notify/bell.js"`: the bell of `notify-api` |
 | `RightsAPI` `ManageURL` | `string` | none; `"/api/rights"`, `"/shop#/admin"`: "Manage" in the account menu when the list is not empty |
 | `OrdersAPI` `OrdersURL` | `string` | none; `"/api/shop/orders"`, `"/shop#/orders"`: link with the number of open orders, hidden without one |

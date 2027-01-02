@@ -77,5 +77,15 @@
   "Orders": "订单",
   "Products bought": "已购商品",
   "Products sold": "已售商品",
-  "Views": "浏览量"
+  "Views": "浏览量",
+  "Not verified": "未认证",
+  "Change the cover": "更换封面",
+  "Change the photo": "更换照片",
+  "Manage my shop": "管理我的店铺",
+  "Activity": "动态",
+  "Only you see this": "仅自己可见",
+  "Everybody can see this list": "所有人都可以看到此列表",
+  "Nothing here yet.": "这里还没有内容。",
+  "Everybody can see this now": "现在所有人都能看到",
+  "Only you see this now": "现在仅自己可见"
 }
