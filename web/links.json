@@ -1,3 +1,6 @@
-{"prefetch": [
+{"prerender": [
+  {"where": {"href_matches": ["{base}/", "{base}/popular", "{base}/new", "{base}/p/*", "{base}/c/*", "{base}/s/*", "{base}/info/*", "{base}/search*", "{base}/auctions"]}, "eagerness": "moderate"}
+],
+"prefetch": [
   {"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/api/*"}}]}, "eagerness": "moderate"}
 ]}

@@ -26,8 +26,8 @@ const load = async url => {
   try {
     const r = await answer;
     if (!r.ok || r.redirected || !/html/.test(r.headers.get('Content-Type'))) { ready.delete(url); return; }
-    const big = (await r.clone().text()).match(/<img class="pic" src="([^"]+)"[^>]*fetchpriority="high"/);
-    if (big) await fetch(new URL(big[1].replaceAll('&amp;', '&'), url)).catch(() => {});
+    const pictures = [...(await r.clone().text()).matchAll(/<img class="pic" src="([^"]+)"/g)].slice(0, 8);
+    await Promise.all(pictures.map(one => fetch(new URL(one[1].replaceAll('&amp;', '&'), url)).catch(() => {})));
   } catch { ready.delete(url); }
 };
 addEventListener('message', e => {

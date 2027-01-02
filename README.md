@@ -91,7 +91,7 @@ storefrontui.Config{
 - `storefrontui.Bottom(config Config) (template.HTML, error)`: only the bar at the bottom of a phone, a tablet or a window up to 1088 px, `ecommerceui.Config{Bottom: bottom}`; with `App` all other pages have it
 - Types: `Category`, `Product`, `Detail`, `Variant`, `Fact`, `Query`, `Link`, `Shop`, `Page`, `Tab`, `Card`, `Show`
 - `Shop{Address: "House 12", MapURL: "https://www.google.com/maps/..."}`: address and button "Google Maps" on the page of a shop
-- Pages load when somebody points at a link or touches it, a view counts after the click
+- Pages load when somebody points at a link or touches it, public ones with their pictures (`https` or `localhost`); a view counts after the click
 
 ## Endpoints
 

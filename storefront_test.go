@@ -102,7 +102,7 @@ func TestPages(t *testing.T) {
 	has(t, get("/robots.txt", 200), "Sitemap: https://example.com/sitemap.xml")
 	get("/storefront/store.js", 200)
 	get("/storefront/store.css", 200)
-	if rules := get("/storefront/links.json", 200); !json.Valid([]byte(rules)) || strings.Contains(rules, "{base}") {
+	if rules := get("/storefront/links.json", 200); !json.Valid([]byte(rules)) || !strings.Contains(rules, `"/p/*"`) || strings.Contains(rules, "{base}") {
 		t.Error(rules)
 	}
 }

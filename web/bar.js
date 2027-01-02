@@ -7,8 +7,9 @@ document.addEventListener('nz-signed',({detail:on})=>{for(const e of r.querySele
 // ahead: loads the page of a link when somebody points at it, touches it or comes to it with the keys; Chrome does it with links.json
 let wait;if(!HTMLScriptElement.supports?.('speculationrules')){const ahead=(e,ms)=>{clearTimeout(wait);const a=e.composedPath().find(x=>x.localName==='a'),sw=navigator.serviceWorker?.controller;if(!a?.href||!sw||a.target||a.download||a.origin!==location.origin||a.pathname+a.search===location.pathname+location.search||navigator.connection?.saveData)return;wait=setTimeout(()=>sw.postMessage({load:a.href}),ms)};
 document.addEventListener('pointerover',e=>ahead(e,60),{passive:true});document.addEventListener('pointerdown',e=>ahead(e,0),{passive:true});document.addEventListener('focusin',e=>ahead(e,60))}
-// a page that the browser loaded early counts when somebody sees it
-if(performance.getEntriesByType('navigation')[0]?.deliveryType==='navigational-prefetch')fetch(location.href).catch(()=>{});
+// a page that the browser loaded early counts when somebody sees it, then it also shows the cart of now
+const visit=()=>fetch(location.href).catch(()=>{});
+if(document.prerendering){document.addEventListener('prerenderingchange',()=>{visit();seen();nzOrders()},{once:true});document.addEventListener('DOMContentLoaded',()=>{for(const i of[...document.querySelectorAll('img.pic')].slice(0,8))i.loading='eager'})}else if(performance.getEntriesByType('navigation')[0]?.deliveryType==='navigational-prefetch')visit();
 // dock: the bar at the bottom of a phone, marks the page that is open
 const dock=r.querySelector('.dock');if(dock){const v=document.querySelector('meta[name=viewport]');if(v&&!v.content.includes('viewport-fit'))v.content+=',viewport-fit=cover';
 const mark=()=>{const links=[...dock.querySelectorAll('a')],here=links.filter(a=>a.hash?a.pathname===location.pathname&&location.hash.startsWith(a.hash):a.pathname===location.pathname||a.pathname!=='/'&&location.pathname.startsWith(a.pathname+'/'));for(const a of links)here.includes(a)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')};mark();addEventListener('hashchange',mark);
