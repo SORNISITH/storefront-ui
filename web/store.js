@@ -144,7 +144,7 @@ if (wish) {
   });
 }
 
-// The address of a product, without the rest of a copied one.
+// Report: tells the staff about a product, a shop or a person.
 document.querySelector('[data-report]')?.addEventListener('click', async e => {
   const button = e.currentTarget, reason = prompt(set.texts.why)?.trim();
   if (!reason) return;
@@ -156,11 +156,19 @@ document.querySelector('[data-report]')?.addEventListener('click', async e => {
     say(set.texts.thanks);
   } catch { say(set.texts.error, true); button.disabled = false; }
 });
+// The address of a product, without the rest of a copied one.
 const copy = $('copy'), share = $('share');
 if (copy) {
   const link = () => new URL(copy.dataset.link, location.href).href;
   copy.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(link()); say(set.texts.copied); } catch { prompt(copy.textContent, link()); } // no clipboard without https
+    try { await navigator.clipboard.writeText(link()); } catch { // no clipboard without https
+      const text = document.createElement('textarea');
+      text.value = link(); text.readOnly = true; text.style.cssText = 'position:fixed;top:0;opacity:0;font-size:16px';
+      document.body.append(text); text.select(); text.setSelectionRange(0, text.value.length);
+      const done = document.execCommand('copy'); text.remove(); copy.focus();
+      if (!done) { say(set.texts.error, true); return; }
+    }
+    say(set.texts.copied);
   });
   share.hidden = !navigator.share;
   share.addEventListener('click', () => navigator.share({ title: document.title, url: link() }).catch(() => {}));
@@ -170,7 +178,7 @@ if (copy) {
 const like = $('like');
 if (like) {
   const at = `${set.like}/${encodeURIComponent(like.dataset.id)}`;
-  const paint = ({ likes, liked }) => { like.setAttribute('aria-pressed', liked); like.firstElementChild.textContent = liked ? '♥' : '♡'; like.querySelector('b').textContent = likes; };
+  const paint = ({ likes, liked }) => { like.setAttribute('aria-pressed', liked); like.querySelector('b').textContent = likes; };
   const send = async method => {
     const r = await fetch(at, { method, headers: { Accept: 'application/json' } });
     if (r.status === 401 && set.login) { location.href = set.login; return; }

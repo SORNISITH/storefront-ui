@@ -116,6 +116,7 @@ type Shop struct {
 type Tab struct {
 	Key    string // "bought"
 	Name   string // "Bought"
+	Icon   string // "M3 12h18", an SVG path of 24 x 24, shown on a phone; give it to all tabs
 	Public bool   // false -> only the person sees it
 	Locked bool   // true -> always private: settings
 	Links  []Link // {{"Password and sign-in", "/account"}}
@@ -157,7 +158,10 @@ type Query struct {
 }
 
 // Link [Public]: one link on top of the page.
-type Link struct{ Name, URL string }
+type Link struct {
+	Name, URL string
+	Icon      string // "M3 12h18", an SVG path of 24 x 24: in Config.Links with App -> in the bar at the bottom of a phone, not on top
+}
 
 // Language [Public]: one language to choose.
 type Language struct {
@@ -355,7 +359,7 @@ func (m *Module) prepare() error {
 	var err error
 	m.pages, err = template.New("").Funcs(template.FuncMap{"barVersion": func() string { return barVersion }, "storeVersion": func() string { return storeVersion }, "t": m.text, "money": m.money, "preorder": m.preOrder, "unverified": func() bool { return m.config.Unverified }, "locale": func() string {
 		return map[string]string{"en": "en_US", "km": "km_KH", "vi": "vi_VN", "zh": "zh_CN"}[m.config.Lang]
-	}, "shopLink": func(slug string) string { return m.full(m.base + "/s/" + url.PathEscape(slug)) }, "reports": func() bool { return m.config.ReportAPI != "" }, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
+	}, "shopLink": func(slug string) string { return m.full(m.base + "/s/" + url.PathEscape(slug)) }, "base": func() string { return m.base }, "reports": func() bool { return m.config.ReportAPI != "" }, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
 	if err != nil {
 		return fmt.Errorf("storefront-ui: %w", err)
 	}

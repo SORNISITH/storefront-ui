@@ -187,7 +187,7 @@ func TestSellers(t *testing.T) {
 		t.Errorf("%+v", asked)
 	}
 	for _, page := range []string{"/s/ann", "/u/ann"} {
-		has(t, get(page, 200), `src="/cover.jpg"`, `class="ok-badge gold" role="img" aria-label="This shop is verified" title="This shop is verified"`, "★ 4.2", `id="like" data-id="u1"`, "<b>7</b>", "<dt>Orders</dt><dd>12</dd>", `topic="shop:u1"`)
+		has(t, get(page, 200), `src="/cover.jpg"`, `class="ok-badge gold" role="img" aria-label="This shop is verified" title="This shop is verified"`, "★ 4.2", `id="like" class="ic" data-id="u1"`, "<b>7</b>", "<dt>Orders</dt><dd>12</dd>", `topic="shop:u1"`)
 	}
 	has(t, get("/s/ann", 200), `property="og:type" content="website"`, `property="og:image" content="https://example.com/cover.jpg"`, `content="summary_large_image"`, `property="og:locale" content="en_US"`, `"@type":"Store"`, `"telephone":"012"`, `"BreadcrumbList"`, `data-link="https://example.com/s/ann"`)
 	code := get("/s/ann/qr.svg", 200)
@@ -208,7 +208,7 @@ func TestSellers(t *testing.T) {
 }
 
 func TestHeader(t *testing.T) {
-	bar, err := Header(Config{Title: "Sok <b>", CSS: ":root{--bar:#123}", Links: []Link{{"Auctions", "/auctions"}}, CartURL: "/cart", Lang: "km"})
+	bar, err := Header(Config{Title: "Sok <b>", CSS: ":root{--bar:#123}", Links: []Link{{Name: "Auctions", URL: "/auctions"}}, CartURL: "/cart", Lang: "km"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +372,7 @@ func TestOwnPage(t *testing.T) {
 			opened = open
 			tabs := []Tab{{Key: "bought", Name: "Bought", Public: true, Cards: []Card{{Name: "Hat <b>", URL: "/p/hat"}}}}
 			if mine {
-				tabs = append(tabs, Tab{Key: "settings", Name: "Settings", Locked: true, Links: []Link{{"Password", "/account"}}, Shows: []Show{{"about", "About me", true}, {"cart", "My cart", false}}}, Tab{Key: "cart", Name: "My cart", Locked: true, More: Link{Name: "Go to the cart", URL: "/cart"}}, Tab{Key: "bids", Name: "Bids", Cards: []Card{{Name: "Ring", Text: "Ended", Cents: 150}}})
+				tabs = append(tabs, Tab{Key: "settings", Name: "Settings", Locked: true, Links: []Link{{Name: "Password", URL: "/account"}}, Shows: []Show{{"about", "About me", true}, {"cart", "My cart", false}}}, Tab{Key: "cart", Name: "My cart", Locked: true, More: Link{Name: "Go to the cart", URL: "/cart"}}, Tab{Key: "bids", Name: "Bids", Cards: []Card{{Name: "Ring", Text: "Ended", Cents: 150}}})
 			}
 			return tabs, nil
 		}
@@ -391,7 +391,7 @@ func TestOwnPage(t *testing.T) {
 	}
 	has(t, get("/suggest?q=ann", 200), "Not verified")
 	own = true
-	has(t, get("/s/ann", 200), `data-photo="image" data-api="/api/pictures?shop=u1"`, `data-photo="cover"`, `href="/sell?shop=u1">Manage my shop`, `<span class="tag">Shop</span>`)
+	has(t, get("/s/ann", 200), `data-photo="image" data-api="/api/pictures?shop=u1"`, `data-photo="cover"`, `href="/sell?shop=u1"><svg`, `<span>Manage my shop</span>`, `<span class="tag">Shop</span>`)
 	has(t, get("/u/u1?tab=bids", 200), `data-photo="photo" data-api="/api/me"`, `data-tab="bids"`, "Ring", "$1.50", `href="/sell?add=1"`, `<a href="/sell?shop=u1">`, "Waiting")
 	if opened != "bids" {
 		t.Error(opened)

@@ -1,4 +1,5 @@
 {
+  "Back": "返回",
   "No internet. Pages you have seen still open.": "没有网络。您看过的页面仍可打开。",
   "Copy link": "复制链接",
   "Link copied": "链接已复制",
@@ -17,7 +18,7 @@
   "Home": "首页",
   "Popular": "热门",
   "All": "全部",
-  "Look at all": "查看全部",
+  "More…": "更多…",
   "New products": "新品",
   "Show more": "显示更多",
   "Nothing found.": "没有找到任何内容。",

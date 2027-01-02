@@ -5,7 +5,7 @@
   <div>
     {{if preorder .Cents}}<form id="ask" class="box" data-name="{{.Name}}">
       {{if .Brand}}<p class="brand">{{.Brand}}</p>{{end}}<h1>{{.Name}}</h1>
-      <p class="price">{{t "Pre-order"}} <button type="button" class="q" popovertarget="t_pre" aria-label="{{t "Help"}}">?</button></p><div id="t_pre" class="tip" popover>{{t "Leave your phone number. We contact you with the price and the day."}}</div>
+      {{template "by" .Shop}}<p class="price">{{t "Pre-order"}} <button type="button" class="q" popovertarget="t_pre" aria-label="{{t "Help"}}">?</button></p><div id="t_pre" class="tip" popover>{{t "Leave your phone number. We contact you with the price and the day."}}</div>
       <label>{{t "Name"}}<input name="name" maxlength="100" autocomplete="name" required></label>
       <label>{{t "Phone"}}<input name="phone" type="tel" maxlength="30" autocomplete="tel" required></label>
       <label>{{t "Quantity"}}<input name="quantity" type="number" min="1" max="999" value="1" required></label>
@@ -16,18 +16,17 @@
       {{if .Brand}}<p class="brand">{{.Brand}}</p>{{end}}<h1>{{.Name}}</h1>{{if .Reviews}}<p><a href="#reviews">★ {{printf "%.1f" .Stars}} ({{.Reviews}})</a></p>{{end}}
       {{if .Variants}}{{$pick := index .Variants .Pick}}<p class="price"><span id="price">{{money $pick.Cents}}</span> <s id="was"{{if not $pick.Was}} hidden{{end}}>{{money $pick.Was}}</s></p>
       <fieldset class="options"{{if eq (len .Variants) 1}} hidden{{end}}><legend class="only">{{t "Options"}}</legend>{{$p := .}}{{range $i, $v := .Variants}}<label><input type="radio" name="variant_id" data-was="{{if .Was}}{{money .Was}}{{end}}" value="{{.ID}}" data-price="{{money .Cents}}" data-stock="{{.Stock}}"{{if .Image}} data-image="{{.Image}}"{{end}}{{if eq $i $p.Pick}} checked{{end}}{{if lt .Stock 1}} disabled{{end}}>{{if .Image}}<img src="{{small .Image 200}}" alt="" width="64" height="64">{{else if $p.Pictured}}<span class="pic blank" aria-hidden="true"></span>{{end}}{{or .Name $p.Name}}</label>{{end}}</fieldset>
-      <p class="muted" id="stock">{{if lt $pick.Stock 1}}{{t "Sold out"}}{{else}}{{t "In stock"}}{{end}}</p>
+      <div class="stand"><p class="muted" id="stock">{{if lt $pick.Stock 1}}{{t "Sold out"}}{{else}}{{t "In stock"}}{{end}}</p>{{template "by" .Shop}}</div>
       {{if $.Config.CartAPI}}<div class="row"><input class="qty" name="quantity" type="number" min="1" max="{{$pick.Stock}}" value="1" required aria-label="{{t "Quantity"}}"{{if lt $pick.Stock 1}} disabled{{end}}><button class="primary"{{if lt $pick.Stock 1}} disabled{{end}}>{{t "Add to cart"}}</button></div>{{end}}
-      {{else}}<p class="bad">{{t "Sold out"}}</p>{{end}}
+      {{else}}<div class="stand"><p class="bad">{{t "Sold out"}}</p>{{template "by" .Shop}}</div>{{end}}
     </form>{{end}}
-    <p class="row">{{if $.Config.WishAPI}}<button type="button" id="wish" data-id="{{.ID}}" aria-pressed="false">♡ {{t "Save"}}</button>{{end}}<button type="button" id="copy" data-link="{{$.Path}}">{{t "Copy link"}}</button><button type="button" id="share" hidden>{{t "Share"}}</button>{{if $.Config.ReportAPI}}{{template "report" (print "product:" .ID)}}{{end}}</p>
-    {{with .Shop}}<section class="box shop">{{if .Image}}<img src="{{small .Image 200}}" alt="" width="64" height="64">{{end}}<div><p class="muted">{{t "Sold by"}}</p><p><a href="{{$.Base}}/s/{{.Slug}}"><b>{{.Name}}</b></a> {{template "kind" .}} {{template "seal" .}}</p><p class="muted">{{t .Province}}{{if .Reviews}}, ★ {{stars .Stars}} ({{.Reviews}}){{end}}</p></div></section>{{end}}
+    <p class="row">{{if $.Config.WishAPI}}<button type="button" id="wish" data-id="{{.ID}}" aria-pressed="false">♡ {{t "Save"}}</button>{{end}}<button type="button" id="copy" class="ic" data-link="{{$.Path}}" aria-label="{{t "Copy link"}}" title="{{t "Copy link"}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1.500 1.500M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1.500-1.500"/></svg></button><button type="button" id="share" class="ic" aria-label="{{t "Share"}}" title="{{t "Share"}}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.500L12 3l4 3.500M7 10H5v11h14V10h-2"/></svg></button>{{if $.Config.ReportAPI}}{{template "report" (print "product:" .ID)}}{{end}}</p>
     {{if .Description}}<section class="box"><h2>{{t "Description"}}</h2><p class="text">{{.Description}}</p></section>{{end}}
     {{if .Facts}}<table>{{range .Facts}}<tr><th>{{t .Name}}</th><td>{{t .Text}}</td></tr>{{end}}</table>{{end}}
   </div>
 </div>
 {{if .Near}}<section part="like-this" class="row-of"><h2><a href="{{$.Base}}/c/{{.Kind.Slug}}">{{t "More like this"}}</a><a href="{{$.Base}}/c/{{.Kind.Slug}}">{{t "All"}}</a></h2><ul class="slide">{{range .Near}}<li><a href="{{$.Base}}/p/{{.Slug}}">{{template "tile" .}}</a></li>{{end}}</ul></section>{{end}}
-{{if and $.Config.Reviews .ID}}<section part="reviews" class="row-of" id="reviews" aria-label="{{t "Reviews"}}"><nz-comments topic="product:{{.ID}}" stars></nz-comments></section><script type="module" src="{{$.Config.Reviews}}"></script>{{end}}
+{{if and $.Config.Reviews .ID}}<section part="reviews" class="row-of" id="reviews" aria-label="{{t "Reviews"}}"><nz-comments topic="product:{{.ID}}" stars></nz-comments></section><script type="module" src="{{$.Config.Reviews}}?l={{$.Config.Lang}}"></script>{{end}}
 <script type="application/ld+json">{{.Info}}</script>
 <script type="application/ld+json">{{$.Crumbs}}</script>
 {{end}}{{template "end" .}}{{end}}

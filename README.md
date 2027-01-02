@@ -52,14 +52,14 @@ err := store.Init()
 | `EditURL` | `func(c *gin.Context, id string) string` | none; `"/profile"` when the visitor is the person of `/u/:id`: button "Edit profile" |
 | `SellURL` | `string` | none; `"/sell"`: button "Manage my shop" on the own shop page, needs `EditURL` |
 | `ShopPhotoAPI` `PersonPhotoAPI` | `string` | none; `"/api/sellers/me/pictures"`, `"/api/users/me"`: the owner changes photo and cover on the page, a shop gets `?shop=ID`; needs `Files` and `EditURL` |
-| `Tabs` | `func(ctx, id, open string, own bool) ([]Tab, error)` | none; lists on `/u/:id`, for example what the person bought; `own` = false: return only public lists; `Tab.Links` and `Tab.Shows` make a settings tab |
+| `Tabs` | `func(ctx, id, open string, own bool) ([]Tab, error)` | none; lists on `/u/:id`, for example what the person bought; `own` = false: return only public lists; `Tab.Links` and `Tab.Shows` make a settings tab; `Tab.Icon` on all tabs: icons on a phone |
 | `TabAPI` | `string` | none; `"/api/shop/shown"`: `PUT {TabAPI}/{key} {"public": true}`, the person shows or hides a list |
 | `Unverified` | `bool` | `false`; `true`: shops without `Verified` get "Not verified" on the shop page, the product page and in the search |
 | `BellURL` | `string` | none; `"/api/notify/bell.js"`: the bell of `notify-api` |
 | `ReportAPI` | `string` | none; `"/api/reports"`: button "Report" on products, shops and people, your route for `POST {"topic": "shop:ID", "reason": ""}`, also `user:ID` and `product:ID` |
 | `RightsAPI` `ManageURL` | `string` | none; `"/api/rights"`, `"/shop#/admin"`: "Manage" in the account menu when the list is not empty |
 | `OrdersAPI` `OrdersURL` | `string` | none; `"/api/shop/orders"`, `"/shop#/orders"`: link with the number of open orders, hidden without one |
-| `Links` | `[]Link{Name, URL}` | none; on top of the page |
+| `Links` | `[]Link{Name, URL, Icon}` | none; on top of the page; with `Icon` (SVG path, 24 x 24) and `App`: on a phone, a tablet or a window up to 1088 px in the bar at the bottom |
 | `Account` | `[]Link{Name, URL}` | none; only for a signed-in person |
 | `Files` | `string` | none; `"/api/files"`: small pictures of `file-api` |
 | `Theme` | `string` | `"auto"`, `"light"`, `"dark"` |
@@ -88,7 +88,7 @@ storefrontui.Config{
 
 - `storefrontui.New(config Config) *Module`, `(m *Module) Init() error`
 - `storefrontui.Header(config Config) (template.HTML, error)`: the bar with logo, search and links for other modules, `auctionui.Config{Header: bar}`; its script comes from the shop in the same app
-- `storefrontui.Bottom(config Config) (template.HTML, error)`: only the bar at the bottom of a phone, `ecommerceui.Config{Bottom: bottom}`; with `App` all other pages have it
+- `storefrontui.Bottom(config Config) (template.HTML, error)`: only the bar at the bottom of a phone, a tablet or a window up to 1088 px, `ecommerceui.Config{Bottom: bottom}`; with `App` all other pages have it
 - Types: `Category`, `Product`, `Detail`, `Variant`, `Fact`, `Query`, `Link`, `Shop`, `Page`, `Tab`, `Card`, `Show`
 - `Shop{Address: "House 12", MapURL: "https://www.google.com/maps/..."}`: address and button "Google Maps" on the page of a shop
 - Pages load when somebody points at a link or touches it, a view counts after the click
