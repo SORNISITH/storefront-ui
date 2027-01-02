@@ -8,8 +8,8 @@ const say = (text, bad) => { const n = $('note'); n.textContent = text; n.classN
 let guest = false;
 const showCount = n => {
   const e = $('count'), out = guest || n === '';
-  if (e) { e.textContent = n; e.hidden = !n; }
-  if ($('enter')) $('enter').hidden = !out;
+  for (const one of [e, document.querySelector('[data-count]')]) if (one) { one.textContent = n; one.hidden = !n; }
+  for (const link of document.querySelectorAll('#enter,[data-guest]')) link.hidden = !out;
   for (const link of document.querySelectorAll('[data-user]')) link.hidden = out;
   try {
     const now = guest ? "g" + n : String(n), old = localStorage.nzCart ?? '';
@@ -145,6 +145,17 @@ if (wish) {
 }
 
 // The address of a product, without the rest of a copied one.
+document.querySelector('[data-report]')?.addEventListener('click', async e => {
+  const button = e.currentTarget, reason = prompt(set.texts.why)?.trim();
+  if (!reason) return;
+  button.disabled = true;
+  try {
+    const r = await fetch(set.report, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ topic: button.dataset.report, reason }) });
+    if (r.status === 401 && set.login) { location.href = set.login; return; }
+    if (!r.ok) throw 0;
+    say(set.texts.thanks);
+  } catch { say(set.texts.error, true); button.disabled = false; }
+});
 const copy = $('copy'), share = $('share');
 if (copy) {
   const link = () => new URL(copy.dataset.link, location.href).href;

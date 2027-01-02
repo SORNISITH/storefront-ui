@@ -207,6 +207,7 @@ type Config struct {
 	OrdersAPI      string                                                              // "/api/shop/orders" of order-api: shows a link with the number of open orders
 	OrdersURL      string                                                              // "/shop#/orders"
 	RightsAPI      string                                                              // "/api/rights": JSON list of manage pages; not empty -> "Manage" in the account menu, opens the "url" of the first or ManageURL
+	ReportAPI      string                                                              // "/api/reports": your route for POST {"topic": "shop:ID" | "user:ID" | "product:ID", "reason": ""}; "" -> no button "Report"
 	BellURL        string                                                              // "/api/notify/bell.js" of notify-api: the bell with the news of a signed-in person
 	ManageURL      string                                                              // "/shop#/admin"
 	LogoutURL      string                                                              // "/api/logout", in the account menu
@@ -354,7 +355,7 @@ func (m *Module) prepare() error {
 	var err error
 	m.pages, err = template.New("").Funcs(template.FuncMap{"barVersion": func() string { return barVersion }, "storeVersion": func() string { return storeVersion }, "t": m.text, "money": m.money, "preorder": m.preOrder, "unverified": func() bool { return m.config.Unverified }, "locale": func() string {
 		return map[string]string{"en": "en_US", "km": "km_KH", "vi": "vi_VN", "zh": "zh_CN"}[m.config.Lang]
-	}, "shopLink": func(slug string) string { return m.full(m.base + "/s/" + url.PathEscape(slug)) }, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
+	}, "shopLink": func(slug string) string { return m.full(m.base + "/s/" + url.PathEscape(slug)) }, "reports": func() bool { return m.config.ReportAPI != "" }, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
 	if err != nil {
 		return fmt.Errorf("storefront-ui: %w", err)
 	}
@@ -385,7 +386,18 @@ func Preload(base string) gin.HandlerFunc {
 var rems = regexp.MustCompile(`@(?:media|container)[^{]*|-?\d*\.?\d+rem`)
 
 // Header [Public]: the bar with logo, search, links and cart for the pages of other modules: auctionui.Config{Header: header}; it needs no Router.
-func Header(config Config) (template.HTML, error) {
+func Header(config Config) (template.HTML, error) { return outside(config, "outside") }
+
+// Bottom [Public]: only the bar at the bottom of a phone, for a page with its own header: ecommerceui.Config{Bottom: bottom}; "" without Config.App.
+func Bottom(config Config) (template.HTML, error) {
+	if !config.App {
+		return "", nil
+	}
+	return outside(config, "below")
+}
+
+// outside [Private]: makes a bar for the pages of other modules.
+func outside(config Config, name string) (template.HTML, error) {
 	m := New(config)
 	if err := m.prepare(); err != nil {
 		return "", err
@@ -401,7 +413,7 @@ func Header(config Config) (template.HTML, error) {
 		return s // the width of a screen
 	})
 	var body bytes.Buffer
-	err := m.pages.ExecuteTemplate(&body, "outside", view{Config: m.config, Base: m.base, CSS: template.CSS(style)})
+	err := m.pages.ExecuteTemplate(&body, name, view{Config: m.config, Base: m.base, CSS: template.CSS(style)})
 	return template.HTML(body.String()), err
 }
 
@@ -546,7 +558,8 @@ func (m *Module) render(name string, v view, all []Category) ([]byte, error) {
 		v.Type = "website"
 	}
 	v.Top = children(all, "")
-	v.Settings = map[string]any{"base": m.base, "cart": c.CartAPI, "ask": c.PreOrderAPI, "wish": c.WishAPI, "like": c.LikeAPI, "files": c.Files, "tab": c.TabAPI, "login": c.LoginURL, "texts": map[string]string{
+	v.Settings = map[string]any{"base": m.base, "cart": c.CartAPI, "ask": c.PreOrderAPI, "wish": c.WishAPI, "like": c.LikeAPI, "report": c.ReportAPI, "files": c.Files, "tab": c.TabAPI, "login": c.LoginURL, "texts": map[string]string{
+		"why": m.text("What is wrong here?"), "thanks": m.text("Thank you. We look at it."),
 		"added": m.text("Added to the cart"), "asked": m.text("Thank you. We contact you with the price."), "copied": m.text("Link copied"), "error": m.text("Something went wrong, try again"), "left": m.text("Only {n} left"), "stock": m.text("In stock"), "sold": m.text("Sold out"), "save": m.text("Save"), "saved": m.text("Saved"), "shown": m.text("Everybody can see this now"), "private": m.text("Only you see this now")}}
 	var body bytes.Buffer
 	err := m.pages.ExecuteTemplate(&body, name, v)

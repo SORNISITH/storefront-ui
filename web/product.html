@@ -20,7 +20,7 @@
       {{if $.Config.CartAPI}}<div class="row"><input class="qty" name="quantity" type="number" min="1" max="{{$pick.Stock}}" value="1" required aria-label="{{t "Quantity"}}"{{if lt $pick.Stock 1}} disabled{{end}}><button class="primary"{{if lt $pick.Stock 1}} disabled{{end}}>{{t "Add to cart"}}</button></div>{{end}}
       {{else}}<p class="bad">{{t "Sold out"}}</p>{{end}}
     </form>{{end}}
-    <p class="row">{{if $.Config.WishAPI}}<button type="button" id="wish" data-id="{{.ID}}" aria-pressed="false">♡ {{t "Save"}}</button>{{end}}<button type="button" id="copy" data-link="{{$.Path}}">{{t "Copy link"}}</button><button type="button" id="share" hidden>{{t "Share"}}</button></p>
+    <p class="row">{{if $.Config.WishAPI}}<button type="button" id="wish" data-id="{{.ID}}" aria-pressed="false">♡ {{t "Save"}}</button>{{end}}<button type="button" id="copy" data-link="{{$.Path}}">{{t "Copy link"}}</button><button type="button" id="share" hidden>{{t "Share"}}</button>{{if $.Config.ReportAPI}}{{template "report" (print "product:" .ID)}}{{end}}</p>
     {{with .Shop}}<section class="box shop">{{if .Image}}<img src="{{small .Image 200}}" alt="" width="64" height="64">{{end}}<div><p class="muted">{{t "Sold by"}}</p><p><a href="{{$.Base}}/s/{{.Slug}}"><b>{{.Name}}</b></a> {{template "kind" .}} {{template "seal" .}}</p><p class="muted">{{t .Province}}{{if .Reviews}}, ★ {{stars .Stars}} ({{.Reviews}}){{end}}</p></div></section>{{end}}
     {{if .Description}}<section class="box"><h2>{{t "Description"}}</h2><p class="text">{{.Description}}</p></section>{{end}}
     {{if .Facts}}<table>{{range .Facts}}<tr><th>{{t .Name}}</th><td>{{t .Text}}</td></tr>{{end}}</table>{{end}}

@@ -75,3 +75,20 @@ addEventListener('fetch', e => {
   if (e.request.mode === 'navigate') { if (!path.startsWith('/api/')) e.respondWith(page(e, path)); }
   else if (path.startsWith('/storefront/') && url.search || e.request.destination === 'image') e.respondWith(file(e));
 });
+// The messages of notify-api on the lock screen.
+addEventListener('push', e => {
+  let n = {};
+  try { n = e.data.json(); } catch {}
+  e.waitUntil(registration.showNotification(n.title || 'News', { body: n.text, tag: n.id, data: n.link, icon: base + '/storefront/icon-192.png' }));
+});
+addEventListener('notificationclick', e => {
+  e.notification.close();
+  const to = new URL(e.notification.data || base + '/', location.origin);
+  if (to.origin !== location.origin) return;
+  e.waitUntil(clients.matchAll({ type: 'window' }).then(async all => {
+    const open = all.find(c => c.url === to.href) || all[0];
+    if (!open) return clients.openWindow(to.href);
+    await open.focus();
+    if (open.url !== to.href) await open.navigate(to.href).catch(() => clients.openWindow(to.href));
+  }));
+});
