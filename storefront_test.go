@@ -3,6 +3,7 @@ package storefrontui
 import (
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"net/http/httptest"
@@ -169,6 +170,7 @@ func TestSellers(t *testing.T) {
 			}
 			return &Shop{ID: "u1", Slug: "ann", Name: "Ann <b>", Phone: "012", Cover: "/cover.jpg", Verified: true, Stars: 4.25, Reviews: 3, Topic: "shop:u1", Likes: 7, Numbers: []Fact{{"Orders", "12"}}}, nil
 		}
+		c.ShopSlugs = func(context.Context) ([]string, error) { return []string{"ann"}, nil }
 		c.Person, c.LikeAPI = c.Shop, "/api/members/likes"
 		c.OnView = func(_ *gin.Context, id string) { seen = append(seen, id) }
 		product := c.Product
@@ -187,15 +189,22 @@ func TestSellers(t *testing.T) {
 	for _, page := range []string{"/s/ann", "/u/ann"} {
 		has(t, get(page, 200), `src="/cover.jpg"`, `class="ok-badge gold" role="img" aria-label="This shop is verified" title="This shop is verified"`, "★ 4.2", `id="like" data-id="u1"`, "<b>7</b>", "<dt>Orders</dt><dd>12</dd>", `topic="shop:u1"`)
 	}
+	has(t, get("/s/ann", 200), `property="og:type" content="website"`, `property="og:image" content="https://example.com/cover.jpg"`, `content="summary_large_image"`, `property="og:locale" content="en_US"`, `"@type":"Store"`, `"telephone":"012"`, `"BreadcrumbList"`, `data-link="https://example.com/s/ann"`)
+	code := get("/s/ann/qr.svg", 200)
+	has(t, code, "Ann &lt;b&gt;</text>", "example.com/s/ann</text>")
+	if err := xml.Unmarshal([]byte(code), new(struct{})); err != nil {
+		t.Error(err)
+	}
+	get("/s/bob/qr.svg", 404)
 	get("/s/bob", 404)
 	get("/u/bob", 404)
-	if len(seen) != 3 {
+	if len(seen) != 4 {
 		t.Error(seen)
 	}
 	has(t, get("/p/red-shirt", 200), `href="/s/ann"`, `id="wish" data-id="p1"`, `topic="product:p1"`, `<s id="was">$1,500.00</s>`, `"ratingValue":"4.5"`)
 	has(t, get("/info/terms", 200), "<h2>Payment</h2><p>You pay &lt;b&gt;to the seller.</p><p>Thanks</p>", `href="/info/terms">Terms`)
 	get("/info/none", 404)
-	has(t, get("/sitemap.xml", 200), "/info/terms</loc>")
+	has(t, get("/sitemap.xml", 200), "/info/terms</loc>", "<loc>https://example.com/s/ann</loc>")
 }
 
 func TestHeader(t *testing.T) {
@@ -353,11 +362,17 @@ func TestOwnPage(t *testing.T) {
 			}
 			return ""
 		}
+		c.PersonShops = func(_ context.Context, person *Shop, mine bool) error {
+			if person.Shops = []Shop{{ID: "u1", Slug: "ann", Name: "Ann Shop"}}; mine {
+				person.Shops[0].State, person.Shops[0].EditURL, person.AddShop = "Waiting", "/sell?shop=u1", "/sell?add=1"
+			}
+			return nil
+		}
 		c.Tabs = func(_ context.Context, _, open string, mine bool) ([]Tab, error) {
 			opened = open
 			tabs := []Tab{{Key: "bought", Name: "Bought", Public: true, Cards: []Card{{Name: "Hat <b>", URL: "/p/hat"}}}}
 			if mine {
-				tabs = append(tabs, Tab{Key: "bids", Name: "Bids", Cards: []Card{{Name: "Ring", Text: "Ended", Cents: 150}}})
+				tabs = append(tabs, Tab{Key: "settings", Name: "Settings", Locked: true, Links: []Link{{"Password", "/account"}}, Shows: []Show{{"about", "About me", true}, {"cart", "My cart", false}}}, Tab{Key: "cart", Name: "My cart", Locked: true, More: Link{Name: "Go to the cart", URL: "/cart"}}, Tab{Key: "bids", Name: "Bids", Cards: []Card{{Name: "Ring", Text: "Ended", Cents: 150}}})
 			}
 			return tabs, nil
 		}
@@ -368,26 +383,34 @@ func TestOwnPage(t *testing.T) {
 		t.Error("the reviews are below the products")
 	}
 	person := get("/u/u1?tab=bids", 200)
-	has(t, person, "Hat &lt;b&gt;", `href="/p/hat"`)
+	has(t, person, "Hat &lt;b&gt;", `href="/p/hat"`, `href="/s/ann"`, "Ann Shop")
 	for _, text := range []string{page, person} {
-		if strings.Contains(text, "data-photo") || strings.Contains(text, "data-tab") || strings.Contains(text, "Ring") || strings.Contains(text, `href="/sell?`) {
+		if strings.Contains(text, "data-photo") || strings.Contains(text, "data-tab") || strings.Contains(text, "Ring") || strings.Contains(text, "Waiting") || strings.Contains(text, "add=1") || strings.Contains(text, `href="/sell?`) {
 			t.Error("a visitor gets the tools of the owner")
 		}
 	}
 	has(t, get("/suggest?q=ann", 200), "Not verified")
 	own = true
 	has(t, get("/s/ann", 200), `data-photo="image" data-api="/api/pictures?shop=u1"`, `data-photo="cover"`, `href="/sell?shop=u1">Manage my shop`, `<span class="tag">Shop</span>`)
-	has(t, get("/u/u1?tab=bids", 200), `data-photo="photo" data-api="/api/me"`, `data-tab="bids"`, "Ring", "$1.50")
+	has(t, get("/u/u1?tab=bids", 200), `data-photo="photo" data-api="/api/me"`, `data-tab="bids"`, "Ring", "$1.50", `href="/sell?add=1"`, `<a href="/sell?shop=u1">`, "Waiting")
 	if opened != "bids" {
 		t.Error(opened)
+	}
+	settings := get("/u/u1?tab=settings", 200)
+	has(t, settings, `<a href="/account">Password`, `data-tab="about" checked`, `data-tab="cart">`)
+	if strings.Contains(settings, "Nothing here yet.") || strings.Index(settings, `part="my-shops"`) < strings.Index(settings, `part="activity"`) {
+		t.Error("the settings look empty, or the shops are not last")
+	}
+	if cart := get("/u/u1?tab=cart", 200); strings.Contains(cart, "data-tab") || strings.Contains(cart, `class="cover"`) || !strings.Contains(cart, `href="/cart">Go to the cart`) {
+		t.Error("the cart can be shown to everybody, or a person has a cover")
 	}
 }
 
 func TestOptionPicture(t *testing.T) {
 	get, _ := shop(t, func(c *Config) {
 		c.Product = func(context.Context, string) (*Detail, error) {
-			return &Detail{Product: Product{Slug: "shirt", Name: "Shirt"}, Images: []string{"/red.png", "/blue.png"}, Variants: []Variant{{ID: "r", Name: "Red", Image: "/red.png"}, {ID: "b", Name: "Blue", Stock: 2, Image: "/blue.png"}}}, nil
+			return &Detail{Product: Product{Slug: "shirt", Name: "Shirt"}, Images: []string{"/red.png", "/blue.png"}, Variants: []Variant{{ID: "r", Name: "Red", Image: "/red.png"}, {ID: "b", Name: "Blue", Stock: 2, Image: "/blue.png"}, {ID: "g", Name: "Green", Stock: 1}}}, nil
 		}
 	})
-	has(t, get("/p/shirt", 200), `id="big" href="/blue.png"`, `data-image="/blue.png" checked`, `data-big="/blue.png" aria-current="true"`, `<img src="/red.png" alt="" width="64"`)
+	has(t, get("/p/shirt", 200), `id="big" href="/blue.png"`, `data-image="/blue.png" checked`, `data-big="/blue.png" aria-current="true"`, `<img src="/red.png" alt="" width="64"`, `<span class="pic blank" aria-hidden="true"></span>Green`)
 }

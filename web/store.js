@@ -107,7 +107,9 @@ const choose = () => {
 };
 if (buy) { choose(); buy.addEventListener('change', e => {
   choose();
-  const url = e.target.dataset.image, a = url && [...document.querySelectorAll('.thumbs a')].find(one => one.getAttribute('href') === url);
+  if (e.target.name !== 'variant_id') return;
+  // An option without its own picture shows the main one.
+  const all = [...document.querySelectorAll('.thumbs a')], a = all.find(one => one.getAttribute('href') === e.target.dataset.image) || all[0];
   if (a) look(a);
 }); buy.addEventListener('submit', async e => {
   e.preventDefault();
@@ -211,25 +213,38 @@ document.addEventListener('change', async e => {
     const r = await fetch(set.tab + '/' + tick.dataset.tab, { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ public: tick.checked }) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error);
     say(tick.checked ? set.texts.shown : set.texts.private);
-    document.querySelector('#activity [aria-current] .lock')?.toggleAttribute('hidden', tick.checked);
+    document.querySelector(`#activity nav a[href^="?tab=${tick.dataset.tab}#"] .lock`)?.toggleAttribute('hidden', tick.checked);
   } catch (error) { tick.checked = !tick.checked; say(error.message || set.texts.error, true); }
   tick.disabled = false;
 });
 
 // The lists of a person change without a new page.
 if ($('activity')) {
+  // toTab: on a phone the row of tabs is wider than the page.
+  const toTab = () => { const tab = document.querySelector('#activity [aria-current]'), row = tab?.parentNode; if (row) row.scrollLeft = tab.offsetLeft - row.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2; };
+  toTab(); document.fonts.ready.then(toTab);
   const tabOf = () => new URLSearchParams(location.search).get('tab');
   let now = tabOf(), last = 0;
+  // ahead: the list of a tab is loaded when somebody points at it, kept for 10 seconds.
+  const ready = new Map(), get = async url => { const r = await fetch(url); if (!r.ok) throw 0; return r.text(); };
+  const ahead = e => {
+    const url = e.target.closest?.('#activity nav a:not([aria-current])')?.href;
+    if (!url || ready.get(url)?.until > Date.now()) return;
+    const text = get(url); text.catch(() => ready.delete(url));
+    ready.set(url, { text, until: Date.now() + 10000 });
+  };
+  for (const kind of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(kind, ahead, { passive: true });
+  document.addEventListener('change', () => ready.clear());
   const open = async url => {
-    const mine = ++last;
+    const mine = ++last, early = ready.get(url);
+    ready.delete(url);
     $('activity').ariaBusy = 'true';
     try {
-      const r = await fetch(url);
-      if (!r.ok) throw 0;
-      const next = new DOMParser().parseFromString(await r.text(), 'text/html').getElementById('activity');
+      const next = new DOMParser().parseFromString(await (early?.until > Date.now() ? early.text : get(url)), 'text/html').getElementById('activity');
       if (mine !== last) return false;
       if (!next) throw 0;
       $('activity').replaceWith(next);
+      toTab();
       return true;
     } catch { if (mine === last) location.href = url; return false; }
   };
@@ -261,3 +276,19 @@ for (const kind of ['dragover', 'dragleave', 'drop']) document.addEventListener(
   field.files = all.files;
   field.dispatchEvent(new Event('change', { bubbles: true }));
 });
+
+// The QR code of a shop as a PNG, for a print or a message.
+$('qr_save')?.addEventListener('click', async e => {
+  const image = $('qr_box').querySelector('img'), paper = document.createElement('canvas'), a = document.createElement('a');
+  await image.decode();
+  paper.width = 1200; paper.height = 1520;
+  paper.getContext('2d').drawImage(image, 0, 0, 1200, 1520);
+  a.href = paper.toDataURL('image/png'); a.download = e.target.dataset.name + '.png'; a.click();
+});
+
+// The big picture of a small one or of an option is loaded when somebody points at it.
+for (const kind of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(kind, e => {
+  const option = e.target.closest?.('.options label')?.querySelector('[data-image]')?.dataset.image;
+  const a = e.target.closest?.('.thumbs a') || option && [...document.querySelectorAll('.thumbs a')].find(one => one.getAttribute('href') === option);
+  if (a) new Image().src = a.dataset.big;
+}, { passive: true });

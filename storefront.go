@@ -16,6 +16,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
 	"html/template"
 	"log/slog"
 	"maps"
@@ -32,6 +33,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
+	"rsc.io/qr"
 )
 
 //go:embed web
@@ -93,6 +95,8 @@ type Shop struct {
 	Image    string
 	Cover    string // wide picture on top
 	Province string
+	Address  string  // "House 12, Street 271", everybody sees it
+	MapURL   string  // "https://www.google.com/maps/...", button "Google Maps"; "" -> no button
 	Verified bool    // you have seen the ID of the owner
 	Stars    float64 // 4.5, average of the reviews
 	Reviews  int64
@@ -103,6 +107,9 @@ type Shop struct {
 	EditURL  string    // from Config.EditURL
 	Photos   string    // from Config.ShopPhotoAPI or PersonPhotoAPI, for the owner
 	Tabs     []Tab     // from Config.Tabs
+	Shops    []Shop    // the shops of a person; each with State and EditURL when the person looks
+	AddShop  string    // "/sell?add=1", button "Add a shop" for the person; "" -> no button
+	State    string    // "Waiting", next to the name in Shops
 }
 
 // Tab [Public]: a list on the page of a person: what they bought, their bids.
@@ -110,7 +117,17 @@ type Tab struct {
 	Key    string // "bought"
 	Name   string // "Bought"
 	Public bool   // false -> only the person sees it
+	Locked bool   // true -> always private: settings
+	Links  []Link // {{"Password and sign-in", "/account"}}
+	Shows  []Show // what everybody can see of the page, with a switch for each
+	More   Link   // {"All orders", "/shop#/orders"}, below the Cards
 	Cards  []Card // only of the open tab
+}
+
+// Show [Public]: a part of the page of a person that the person shows or hides, key for TabAPI.
+type Show struct {
+	Key, Name string
+	Public    bool
 }
 
 // Card [Public]: one thing in a Tab.
@@ -170,13 +187,15 @@ type Config struct {
 	Reviews        string                                                              // "/comments/comments.js", script of comment-ui; "" -> no reviews
 	Shop           func(ctx context.Context, key string) (*Shop, error)                // by slug or Detail.Seller, nil = 404; nil -> no pages for sellers
 	Shops          func(ctx context.Context, text string) ([]Shop, error)              // sellers with this text in the name, 8 at most, for the search; nil -> only products
-	Person         func(ctx context.Context, key string) (*Shop, error)                // a buyer for /u/:key, nil = 404; nil -> no pages for people
+	Person         func(ctx context.Context, key string) (*Shop, error)                // a buyer for /u/:key without a cover, nil = 404; nil -> no pages for people
 	EditURL        func(c *gin.Context, id string) string                              // "/profile" when this visitor is the person: button "Edit profile"; "" -> no button
 	SellURL        string                                                              // "/sell", "?shop=ID" is added: "Manage my shop" on the own shop page, needs EditURL; "" -> no button
 	Tabs           func(ctx context.Context, id, open string, own bool) ([]Tab, error) // lists of a person, with the Cards of the tab open ("" = the first); own = false -> return only the public ones; needs EditURL
+	ShopSlugs      func(ctx context.Context) ([]string, error)                         // Shop.Slug of all sellers, for the sitemap
+	PersonShops    func(ctx context.Context, person *Shop, own bool) error             // fills person.Shops and AddShop, and can clear hidden parts; own = false -> only what everybody can see; nil -> no shops
 	TabAPI         string                                                              // "/api/shop/shown", PUT {TabAPI}/{Tab.Key} {"public": true}: the person shows or hides a list
 	ShopPhotoAPI   string                                                              // "/api/sellers/me/pictures" of seller-api, "?shop=ID" is added, PUT {"image"} or {"cover"}: the owner changes them on the page; needs Files and EditURL
-	PersonPhotoAPI string                                                              // "/api/users/me" of user-api, PUT {"photo"} or {"cover"}
+	PersonPhotoAPI string                                                              // "/api/users/me" of user-api, PUT {"photo"}
 	Unverified     bool                                                                // true -> shops without Verified get "Not verified"
 	OnView         func(c *gin.Context, id string)                                     // somebody opened the page of a shop or a person
 	LikeAPI        string                                                              // "/api/members/likes", member-api: GET PUT DELETE {LikeAPI}/{Shop.ID}; "" -> no likes
@@ -282,6 +301,7 @@ func (m *Module) Init() error {
 	r.GET("/p/:slug", m.handleProduct)
 	if c.Shop != nil {
 		r.GET("/s/:slug", m.handleList)
+		r.GET("/s/:slug/qr.svg", m.handleQR)
 	}
 	if c.Person != nil {
 		r.GET("/u/:slug", m.handlePerson)
@@ -332,7 +352,9 @@ func (m *Module) prepare() error {
 	}
 	maps.Copy(m.texts, c.Texts)
 	var err error
-	m.pages, err = template.New("").Funcs(template.FuncMap{"barVersion": func() string { return barVersion }, "storeVersion": func() string { return storeVersion }, "t": m.text, "money": m.money, "preorder": m.preOrder, "unverified": func() bool { return m.config.Unverified }, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
+	m.pages, err = template.New("").Funcs(template.FuncMap{"barVersion": func() string { return barVersion }, "storeVersion": func() string { return storeVersion }, "t": m.text, "money": m.money, "preorder": m.preOrder, "unverified": func() bool { return m.config.Unverified }, "locale": func() string {
+		return map[string]string{"en": "en_US", "km": "km_KH", "vi": "vi_VN", "zh": "zh_CN"}[m.config.Lang]
+	}, "shopLink": func(slug string) string { return m.full(m.base + "/s/" + url.PathEscape(slug)) }, "like": func() bool { return m.config.LikeAPI != "" }, "stars": func(n float64) string { return fmt.Sprintf("%.1f", n) }, "off": func(was, now int64) int64 { return (was - now) * 100 / was }, "small": m.small, "letter": func(s string) string { r, _ := utf8.DecodeRuneInString(s); return strings.ToUpper(string(r)) }}).ParseFS(web, "web/*.html")
 	if err != nil {
 		return fmt.Errorf("storefront-ui: %w", err)
 	}
@@ -497,6 +519,8 @@ type view struct {
 	Description string
 	Path        string // address without the site, for search engines
 	Image       string
+	Wide        bool           // the picture is wide, for shared links
+	Type        string         // "website" (default), "product", "article", "profile"
 	Hide        bool           // not for search engines
 	Price       string         // "12.50" of a product, for shared links
 	Crumbs      map[string]any // the way to a product, schema.org
@@ -518,6 +542,9 @@ func (m *Module) render(name string, v view, all []Category) ([]byte, error) {
 		v.Image = c.Image
 	}
 	v.Image = m.full(v.Image)
+	if v.Type == "" {
+		v.Type = "website"
+	}
 	v.Top = children(all, "")
 	v.Settings = map[string]any{"base": m.base, "cart": c.CartAPI, "ask": c.PreOrderAPI, "wish": c.WishAPI, "like": c.LikeAPI, "files": c.Files, "tab": c.TabAPI, "login": c.LoginURL, "texts": map[string]string{
 		"added": m.text("Added to the cart"), "asked": m.text("Thank you. We contact you with the price."), "copied": m.text("Link copied"), "error": m.text("Something went wrong, try again"), "left": m.text("Only {n} left"), "stock": m.text("In stock"), "sold": m.text("Sold out"), "save": m.text("Save"), "saved": m.text("Saved"), "shown": m.text("Everybody can see this now"), "private": m.text("Only you see this now")}}
@@ -671,7 +698,7 @@ func (m *Module) handlePage(c *gin.Context) {
 			parts = append(parts, part{head, text})
 		}
 	}
-	body, err := m.render("info", view{Title: m.text(m.config.Pages[at].Title), Path: "/info/" + m.config.Pages[at].Slug, Data: parts}, all)
+	body, err := m.render("info", view{Title: m.text(m.config.Pages[at].Title), Type: "article", Path: "/info/" + m.config.Pages[at].Slug, Data: parts}, all)
 	m.send(c, http.StatusOK, body, err)
 }
 
@@ -695,7 +722,8 @@ func (m *Module) handleList(c *gin.Context) {
 		Shop     *Shop
 		Shops    []Shop // found by name
 		Filter   url.Values
-		Sorted   bool // the page has its own order
+		Sorted   bool           // the page has its own order
+		Info     map[string]any // the shop for search engines, schema.org
 	}
 	data.Filter = keep
 	switch path := strings.TrimPrefix(c.FullPath(), m.base); path {
@@ -736,8 +764,8 @@ func (m *Module) handleList(c *gin.Context) {
 				shop.Photos = m.config.ShopPhotoAPI + this
 			}
 		}
-		v.Title, v.Description, v.Image, q.Seller, q.Category, data.Shop = shop.Name, short(shop.About), shop.Image, shop.ID, "", shop
-		if m.config.OnView != nil && q.Cursor == "" {
+		v.Title, v.Description, q.Seller, q.Category, data.Shop = shop.Name, short(shop.About), shop.ID, "", shop
+		if m.config.OnView != nil && !preloaded(c) && q.Cursor == "" {
 			m.config.OnView(c, shop.ID)
 		}
 	default:
@@ -771,9 +799,120 @@ func (m *Module) handleList(c *gin.Context) {
 		}
 		data.Next = "?" + more.Encode()
 	}
+	if data.Shop != nil {
+		m.describe(&v, data.Shop, data.Products)
+		data.Info = m.shopInfo(data.Shop, v)
+	}
 	v.Data = data
 	body, err := m.render("list", v, all)
 	m.send(c, http.StatusOK, body, err)
+}
+
+// describe [Private]: sets the text and the picture of a shop for search engines and shared links.
+func (m *Module) describe(v *view, shop *Shop, products []Product) {
+	v.Crumbs = m.crumbs(Category{}, shop.Name, v.Path)
+	if v.Description == "" { // every shop has its own text
+		parts := []string{shop.Name}
+		if shop.Province != "" {
+			parts = append(parts, m.text(shop.Province))
+		}
+		for _, p := range products[:min(len(products), 3)] {
+			parts = append(parts, p.Name)
+		}
+		v.Description = short(strings.Join(parts, ", "))
+	}
+	switch {
+	case shop.Cover != "":
+		v.Image, v.Wide = m.small(shop.Cover, 1600), true
+	case shop.Image != "":
+		v.Image = m.small(shop.Image, 800)
+	case len(products) > 0 && products[0].Image != "":
+		v.Image = m.small(products[0].Image, 800)
+	}
+}
+
+// shopInfo [Private]: describes a shop for search engines, schema.org.
+func (m *Module) shopInfo(shop *Shop, v view) map[string]any {
+	out := map[string]any{"@context": "https://schema.org", "@type": "Store", "name": shop.Name, "url": m.full(m.base + v.Path), "description": v.Description}
+	if v.Image != "" {
+		out["image"] = m.full(v.Image)
+	}
+	if shop.Image != "" {
+		out["logo"] = m.full(shop.Image)
+	}
+	if shop.Phone != "" {
+		out["telephone"] = shop.Phone
+	}
+	if shop.Province != "" {
+		address := map[string]any{"@type": "PostalAddress", "addressRegion": shop.Province}
+		if shop.Address != "" {
+			address["streetAddress"] = shop.Address
+		}
+		out["address"] = address
+	}
+	if shop.MapURL != "" {
+		out["hasMap"] = shop.MapURL
+	}
+	if shop.Reviews > 0 {
+		out["aggregateRating"] = map[string]any{"@type": "AggregateRating", "ratingValue": fmt.Sprintf("%.1f", shop.Stars), "reviewCount": shop.Reviews}
+	}
+	return out
+}
+
+// handleQR [Route]: GET /s/:slug/qr.svg
+func (m *Module) handleQR(c *gin.Context) {
+	shop, err := m.config.Shop(c.Request.Context(), c.Param("slug"))
+	if err != nil {
+		m.send(c, 0, nil, err)
+		return
+	}
+	if shop == nil {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	link := m.full(m.base + "/s/" + url.PathEscape(shop.Slug))
+	if !strings.Contains(link, "://") {
+		link = "http://" + c.Request.Host + link
+	}
+	code, err := qr.Encode(link, qr.M)
+	if err != nil {
+		m.send(c, 0, nil, err)
+		return
+	}
+	c.Header("Cache-Control", "no-cache")
+	c.Data(http.StatusOK, "image/svg+xml", card(m.config.Title, shop.Name, link, code))
+}
+
+// card [Private]: draws a QR code with the name of the site above, and the shop with its address below.
+func card(title, name, link string, code *qr.Code) []byte {
+	var out bytes.Buffer
+	line := func(y, size, weight int, color, text string) {
+		letters := []rune(text)
+		if len(letters) > 48 {
+			letters = append(letters[:47], '…')
+		}
+		size = min(size, 900/max(len(letters), 1)) // long names get smaller letters
+		fmt.Fprintf(&out, `<text x="300" y="%d" font-size="%d" font-weight="%d" fill="%s">%s</text>`, y, size, weight, color, html.EscapeString(string(letters)))
+	}
+	out.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 760" width="600" height="760" font-family="Inter,'Noto Sans Khmer','Khmer OS',sans-serif" text-anchor="middle"><path fill="#fff" d="M0 0h600v760H0z"/><path fill="#1e2a52" d="M0 0h600v110H0z"/>`)
+	line(70, 44, 700, "#fff", title)
+	fmt.Fprintf(&out, `<path transform="translate(70 145) scale(%.4f)" shape-rendering="crispEdges" d="`, 460/float64(code.Size))
+	for y := range code.Size {
+		for x := range code.Size {
+			if code.Black(x, y) {
+				fmt.Fprintf(&out, "M%d %dh1v1h-1z", x, y)
+			}
+		}
+	}
+	out.WriteString(`"/>`)
+	line(670, 40, 700, "#111", name)
+	_, short, _ := strings.Cut(link, "://")
+	if words, err := url.PathUnescape(short); err == nil { // Khmer letters, not %E1%9E
+		short = words
+	}
+	line(715, 24, 400, "#555", short)
+	out.WriteString("</svg>")
+	return out.Bytes()
 }
 
 // handlePerson [Route]: GET /u/:slug
@@ -793,7 +932,7 @@ func (m *Module) handlePerson(c *gin.Context) {
 		m.missing(c, all)
 		return
 	}
-	if m.config.OnView != nil {
+	if m.config.OnView != nil && !preloaded(c) {
 		m.config.OnView(c, person.ID)
 	}
 	if m.config.EditURL != nil {
@@ -807,6 +946,12 @@ func (m *Module) handlePerson(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
 		person.Photos = m.config.PersonPhotoAPI
 	}
+	if m.config.PersonShops != nil {
+		if err := m.config.PersonShops(ctx, person, person.EditURL != ""); err != nil {
+			m.send(c, 0, nil, err)
+			return
+		}
+	}
 	if m.config.Tabs != nil {
 		if person.Tabs, err = m.config.Tabs(ctx, person.ID, c.Query("tab"), person.EditURL != ""); err != nil {
 			m.send(c, 0, nil, err)
@@ -819,13 +964,27 @@ func (m *Module) handlePerson(c *gin.Context) {
 		}
 	}
 	// People do not want to be found by their name.
-	body, err := m.render("person", view{Title: person.Name, Path: "/u/" + url.PathEscape(c.Param("slug")), Hide: true, Data: data}, all)
+	body, err := m.render("person", view{Title: person.Name, Type: "profile", Path: "/u/" + url.PathEscape(c.Param("slug")), Hide: true, Data: data}, all)
 	m.send(c, http.StatusOK, body, err)
+}
+
+// early [Private]: key of Early in the context.
+type early struct{}
+
+// Early [Public]: tells in Config.Product that the page is loaded before the click: do not count a view.
+func Early(ctx context.Context) bool { return ctx.Value(early{}) != nil }
+
+// preloaded [Private]: tells if the browser loads a page before the click.
+func preloaded(c *gin.Context) bool {
+	return c.GetHeader("X-Preload") != "" || strings.HasPrefix(c.GetHeader("Sec-Purpose"), "prefetch")
 }
 
 // handleProduct [Route]: GET /p/:slug
 func (m *Module) handleProduct(c *gin.Context) {
 	ctx := c.Request.Context()
+	if preloaded(c) {
+		ctx = context.WithValue(ctx, early{}, true)
+	}
 	all, err := m.config.Categories(ctx)
 	if err != nil {
 		m.send(c, 0, nil, err)
@@ -842,12 +1001,13 @@ func (m *Module) handleProduct(c *gin.Context) {
 	}
 	data := struct {
 		*Detail
-		Kind  Category
-		Near  []Product
-		Pick  int
-		First string // the big picture
-		Info  map[string]any
-		Shop  *Shop
+		Kind     Category
+		Near     []Product
+		Pick     int
+		First    string // the big picture
+		Pictured bool   // an option has an own picture
+		Info     map[string]any
+		Shop     *Shop
 	}{Detail: p}
 	if m.config.Shop != nil && p.Seller != "" {
 		if data.Shop, err = m.config.Shop(ctx, p.Seller); err != nil {
@@ -861,6 +1021,7 @@ func (m *Module) handleProduct(c *gin.Context) {
 		}
 	}
 	for i := len(p.Variants) - 1; i >= 0; i-- { // the first one that is not sold out
+		data.Pictured = data.Pictured || p.Variants[i].Image != ""
 		if p.Variants[i].Stock > 0 {
 			data.Pick = i
 		}
@@ -916,7 +1077,7 @@ func (m *Module) handleProduct(c *gin.Context) {
 			offer["seller"] = map[string]any{"@type": "Organization", "name": data.Shop.Name, "url": m.full(m.base + "/s/" + url.PathEscape(data.Shop.Slug))}
 		}
 	}
-	body, err := m.render("product", view{Title: p.Name, Description: about, Path: path, Image: image, Price: price, Crumbs: m.crumbs(data.Kind, p.Name, path), Data: data}, all)
+	body, err := m.render("product", view{Title: p.Name, Description: about, Type: "product", Wide: true, Path: path, Image: image, Price: price, Crumbs: m.crumbs(data.Kind, p.Name, path), Data: data}, all)
 	m.send(c, http.StatusOK, body, err)
 }
 
@@ -1047,6 +1208,15 @@ func (m *Module) handleSitemap(c *gin.Context) {
 		}
 		for _, one := range all {
 			add("/c/" + url.PathEscape(one.Slug))
+		}
+		if m.config.ShopSlugs != nil {
+			slugs, err := m.config.ShopSlugs(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, slug := range slugs {
+				add("/s/" + url.PathEscape(slug))
+			}
 		}
 		for q := (Query{Limit: 100}); ; {
 			found, next, err := m.config.Products(ctx, q)

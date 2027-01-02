@@ -16,8 +16,37 @@ const keep = async (name, request, answer, most) => {
   for (const old of all.slice(0, Math.max(0, all.length - most))) await cache.delete(old);
 };
 
-// page: from the internet, without internet the last copy.
+// ready: pages that somebody is about to open, in memory for 15 seconds; a change on the server empties it.
+const ready = new Map();
+const load = async url => {
+  if (ready.get(url)?.until > Date.now()) return;
+  for (const [key, one] of ready) if (one.until < Date.now()) ready.delete(key);
+  const answer = fetch(url, { headers: { 'X-Preload': '1' } });
+  ready.set(url, { answer, until: Date.now() + 15000 });
+  try {
+    const r = await answer;
+    if (!r.ok || r.redirected || !/html/.test(r.headers.get('Content-Type'))) { ready.delete(url); return; }
+    const big = (await r.clone().text()).match(/<img class="pic" src="([^"]+)"[^>]*fetchpriority="high"/);
+    if (big) await fetch(new URL(big[1].replaceAll('&amp;', '&'), url)).catch(() => {});
+  } catch { ready.delete(url); }
+};
+addEventListener('message', e => {
+  const url = new URL(e.data?.load || 'x:', location.href);
+  if (url.origin === location.origin && url.pathname.startsWith(base + '/') && !url.pathname.startsWith(base + '/api/')) e.waitUntil(load(url.href.split('#')[0]));
+});
+
+// page: the copy that is ready, or from the internet, without internet the last copy.
 const page = async (e, path) => {
+  const url = e.request.url.split('#')[0], early = ready.get(url);
+  ready.delete(url);
+  if (early?.until > Date.now() && !['reload', 'no-cache'].includes(e.request.cache)) {
+    const r = await early.answer.catch(() => null);
+    // The real request counts the view and is the copy for later.
+    if (r?.ok && !r.redirected) { e.waitUntil(real(e, path).catch(() => {})); return r; }
+  }
+  return real(e, path);
+};
+const real = async (e, path) => {
   try {
     const r = await e.preloadResponse || await fetch(e.request);
     if (r.ok && !r.redirected && r.headers.get('Cache-Control') !== 'no-store' && open.test(path)) e.waitUntil(keep(pages, e.request.url, r.clone(), 60).catch(() => {}));
@@ -40,6 +69,7 @@ const file = async e => {
 
 addEventListener('fetch', e => {
   const url = new URL(e.request.url);
+  if (e.request.method !== 'GET') ready.clear();
   if (e.request.method !== 'GET' || url.origin !== location.origin || !url.pathname.startsWith(base + '/')) return;
   const path = url.pathname.slice(base.length);
   if (e.request.mode === 'navigate') { if (!path.startsWith('/api/')) e.respondWith(page(e, path)); }
