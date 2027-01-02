@@ -79,14 +79,20 @@ if (big) { sharp.addEventListener('load', clear); if (sharp.complete) clear(); }
 for (const a of document.querySelectorAll('.thumbs a')) {
   const load = () => Object.assign(new Image(), { src: a.dataset.big });
   a.addEventListener('pointerenter', load, { once: true });
-  a.addEventListener('click', async e => {
+  a.addEventListener('click', e => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-    e.preventDefault();
-    big.href = a.href;
-    document.querySelector('.thumbs [aria-current]').removeAttribute('aria-current'); a.setAttribute('aria-current', 'true');
-    await load().decode().catch(() => {});
-    if (big.href === a.href) sharp.src = a.dataset.big;
+    e.preventDefault(); look(a);
+    // The picture of another color also picks that color.
+    const url = a.getAttribute('href'), option = [...document.querySelectorAll('[data-image]:not(:disabled)')].filter(o => o.dataset.image === url);
+    if (option.length && !option.some(o => o.checked)) { option[0].checked = true; choose(); }
   });
+}
+// look: shows the picture of a small one.
+async function look(a) {
+  big.href = a.href;
+  document.querySelector('.thumbs [aria-current]').removeAttribute('aria-current'); a.setAttribute('aria-current', 'true');
+  await Object.assign(new Image(), { src: a.dataset.big }).decode().catch(() => {});
+  if (big.href === a.href) sharp.src = a.dataset.big;
 }
 
 const buy = $('buy'), quantity = buy?.elements.quantity;
@@ -99,7 +105,11 @@ const choose = () => {
   $('stock').textContent = left < 1 ? set.texts.sold : left < 6 ? set.texts.left.replace('{n}', left) : set.texts.stock;
   if (quantity) { quantity.max = left; if (quantity.value > left) quantity.value = Math.max(1, left); }
 };
-if (buy) { choose(); buy.addEventListener('change', choose); buy.addEventListener('submit', async e => {
+if (buy) { choose(); buy.addEventListener('change', e => {
+  choose();
+  const url = e.target.dataset.image, a = url && [...document.querySelectorAll('.thumbs a')].find(one => one.getAttribute('href') === url);
+  if (a) look(a);
+}); buy.addEventListener('submit', async e => {
   e.preventDefault();
   const button = buy.querySelector('.primary');
   if (button.disabled) return;
@@ -203,4 +213,21 @@ document.querySelector('[data-tab]')?.addEventListener('change', async e => {
     document.querySelector('#activity [aria-current] .lock')?.toggleAttribute('hidden', tick.checked);
   } catch (error) { tick.checked = !tick.checked; say(error.message || set.texts.error, true); }
   tick.disabled = false;
+});
+
+// Every upload field takes files that are dropped on it; a file next to it does not open and close the page.
+const fits = (field, file) => !field.accept || field.accept.split(',').some(a => a.trim().startsWith('.') ? file.name.toLowerCase().endsWith(a.trim()) : new RegExp('^' + a.trim().replace('*', '.*') + '$').test(file.type));
+for (const kind of ['dragover', 'dragleave', 'drop']) document.addEventListener(kind, e => {
+  if (!e.dataTransfer?.types.includes('Files') || !document.querySelector('[type=file]')) return;
+  e.preventDefault();
+  const from = e.target.closest ? e.target : e.target.parentElement;
+  const place = from?.closest(':is(label,.cover,.face,.pic):has([type=file]:not(:disabled))'), field = place?.querySelector('[type=file]');
+  if (!field || field.closest('[hidden]')) return;
+  place.classList.toggle('over', kind === 'dragover');
+  const files = kind === 'drop' ? [...e.dataTransfer.files].filter(file => fits(field, file)).slice(0, field.multiple ? 99 : 1) : [];
+  if (!files.length) return;
+  const all = new DataTransfer();
+  for (const file of files) all.items.add(file);
+  field.files = all.files;
+  field.dispatchEvent(new Event('change', { bubbles: true }));
 });

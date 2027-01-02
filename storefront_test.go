@@ -382,3 +382,12 @@ func TestOwnPage(t *testing.T) {
 		t.Error(opened)
 	}
 }
+
+func TestOptionPicture(t *testing.T) {
+	get, _ := shop(t, func(c *Config) {
+		c.Product = func(context.Context, string) (*Detail, error) {
+			return &Detail{Product: Product{Slug: "shirt", Name: "Shirt"}, Images: []string{"/red.png", "/blue.png"}, Variants: []Variant{{ID: "r", Name: "Red", Image: "/red.png"}, {ID: "b", Name: "Blue", Stock: 2, Image: "/blue.png"}}}, nil
+		}
+	})
+	has(t, get("/p/shirt", 200), `id="big" href="/blue.png"`, `data-image="/blue.png" checked`, `data-big="/blue.png" aria-current="true"`, `<img src="/red.png" alt="" width="64"`)
+}

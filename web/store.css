@@ -87,3 +87,7 @@ main{min-height:calc(100vh - 4.5rem)}li .title{min-height:2.8em}
 /* lists of a person */
 .lock{display:inline-block;width:.95rem;height:.95rem;vertical-align:-.1rem;margin-left:.2rem}.share{display:flex;gap:.6rem;align-items:center;padding:.7rem 1rem;margin:0 0 var(--gap);cursor:pointer}.share input{flex:none;margin:0}.still{display:flex;flex-direction:column;height:100%;padding:.6rem;background:var(--bg)}#activity{margin-top:var(--gap);scroll-margin-top:5rem}#reviews{margin-top:0}
 @media(max-width:46rem){.numbers{display:grid;grid-template-columns:repeat(3,auto)}.cover{height:8rem}}
+/* a file is over an upload field */
+.over{outline:.2rem dashed currentColor;outline-offset:-.2rem}
+/* options with a picture: one tile for each color */
+.options:has(img){gap:.5rem;border:0}.options label:has(img){display:grid;justify-items:center;align-content:start;gap:.3rem;width:5.5rem;margin:0;padding:.4rem;border:1px solid var(--line);font-size:.85rem;text-align:center;overflow-wrap:anywhere}.options label:has(img):has(:checked){border-color:var(--gold);box-shadow:inset 0 0 0 .1rem var(--gold)}.options img{width:4rem;height:4rem;object-fit:contain}

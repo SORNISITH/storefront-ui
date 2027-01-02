@@ -62,7 +62,8 @@ type Variant struct {
 	Cents int64
 	Was   int64 // old price, 0 = no sale
 	Stock int64
-	Used  bool // for search engines: a used item
+	Used  bool   // for search engines: a used item
+	Image string // one of Detail.Images: shows when the buyer picks this one
 }
 
 // Detail [Public]: everything on the page of a product.
@@ -835,11 +836,12 @@ func (m *Module) handleProduct(c *gin.Context) {
 	}
 	data := struct {
 		*Detail
-		Kind Category
-		Near []Product
-		Pick int
-		Info map[string]any
-		Shop *Shop
+		Kind  Category
+		Near  []Product
+		Pick  int
+		First string // the big picture
+		Info  map[string]any
+		Shop  *Shop
 	}{Detail: p}
 	if m.config.Shop != nil && p.Seller != "" {
 		if data.Shop, err = m.config.Shop(ctx, p.Seller); err != nil {
@@ -855,6 +857,12 @@ func (m *Module) handleProduct(c *gin.Context) {
 	for i := len(p.Variants) - 1; i >= 0; i-- { // the first one that is not sold out
 		if p.Variants[i].Stock > 0 {
 			data.Pick = i
+		}
+	}
+	if len(p.Images) > 0 {
+		data.First = p.Images[0]
+		if data.Pick < len(p.Variants) && p.Variants[data.Pick].Image != "" {
+			data.First = p.Variants[data.Pick].Image
 		}
 	}
 	if data.Kind.Slug != "" {
